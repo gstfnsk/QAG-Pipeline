@@ -6,5 +6,8 @@
 !examples/*.txt
 !requirements.txt
 
+# Annotation pages contain questions and passages.
+*.html
+
 __pycache__/
 .DS_Store

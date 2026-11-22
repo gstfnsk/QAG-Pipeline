@@ -17,6 +17,11 @@ Todos os modelos rodam **localmente** com o [Ollama](https://ollama.com). Os scr
 | 5 | `filter_passages.py` | remove passagens curtas que só nomeiam uma ação ("Avaliação de...", "Avaliar...", "Serão avaliados...") |
 | 6 | `generate_qa.py` | passagens filtradas → até 2 perguntas e respostas por projeto, com evidência e checagens automáticas |
 | 7 | `analyze_qa.py` | resume e compara saídas da etapa 6 |
+| 8 | `build_dataset.py` | saídas da etapa 6 → dataset final `{código do projeto: [{pergunta, resposta, passagem}]}`, com a regra de inclusão das perguntas (ver o próprio script) |
+| 9 | `compare_annotations.py` | concordância entre os dois anotadores: concordância exata, kappa de Cohen (ponderado e Sim × não-Sim), alfa de Krippendorff ordinal e AC1 de Gwet, com intervalos de 95% por bootstrap |
+| 10 | `judge_qa.py` + `compare_judge.py` | um LLM local (qwen3:14b) avalia as mesmas perguntas com os quatro critérios; a concordância dele com cada anotador é medida como na etapa 9 |
+| 11 | `bm25_retrieval.py` + `cross_bm25_annotation.py` | busca esparsa: cada pergunta busca o seu projeto e a sua passagem com BM25 (Hit@k, MRR@10); o cruzamento compara a recuperação das perguntas aceitas e não aceitas na anotação |
+| 12 | `dense_retrieval.py` | busca densa no nível da passagem, com o modelo de embeddings `embeddinggemma`; mesmas métricas e regras da etapa 11, e comparação pergunta a pergunta com o BM25 |
 
 `passage_results.py` reúne as funções de leitura usadas nas etapas 3 e 4.
 
@@ -48,25 +53,66 @@ python generate_qa.py passages_filtered_N10.json --exemplos examples/qa_examples
 
 # 7. Resumo
 python analyze_qa.py qa.json --amostra 20
+
+# 8. Dataset final (com uma rodada à parte para os projetos dos exemplos, passe as duas saídas e --exemplos)
+python build_dataset.py qa.json > qa_dataset.json
+
+# 9. Concordância entre anotadores (formato dos arquivos de anotação: ver abaixo)
+python compare_annotations.py anotacao/respostas_anotacao_autora.json \
+    anotacao/respostas_anotacao_especialista.json > agreement.txt
+
+# 10. LLM como juiz
+python judge_qa.py anotacao/amostra_anotacao.json --modelo qwen3:14b > judge_qwen3-14b.json
+python compare_judge.py anotacao/respostas_anotacao_especialista.json judge_qwen3-14b.json > judge_x_expert.txt
+
+# 11. BM25 (o corpus completo é usado para o índice de projetos)
+python bm25_retrieval.py passages_filtered_N10.json qa_dataset.json --corpus corpus.json \
+    --por-pergunta bm25_per_question.jsonl > bm25_results.txt
+python cross_bm25_annotation.py anotacao/amostra_anotacao.json \
+    anotacao/respostas_anotacao_especialista.json bm25_per_question.jsonl > bm25_x_annotation.txt
+
+# 12. Busca densa (primeiro um teste de tempo; depois a rodada completa continua dos vetores salvos)
+python dense_retrieval.py passages_filtered_N10.json qa_dataset.json --vetores vectors_embeddinggemma \
+    --limite-passagens 1000
+python dense_retrieval.py passages_filtered_N10.json qa_dataset.json --vetores vectors_embeddinggemma \
+    --por-pergunta dense_per_question.jsonl --bm25 bm25_per_question.jsonl > dense_results.txt
 ```
 
-Os scripts nunca alteram os arquivos de entrada. Os resultados vão para a saída padrão (`>`), e o progresso aparece no terminal. As etapas 2 e 6 salvam o progresso: rodar o mesmo comando de novo continua de onde parou.
+Os scripts nunca alteram os arquivos de entrada. Os resultados vão para a saída padrão (`>`), e o progresso aparece no terminal. As etapas 2, 6, 10 e 12 salvam o progresso: rodar o mesmo comando de novo continua de onde parou. Os scripts de avaliação (9 a 12) imprimem só números e códigos, nunca texto do corpus.
 
 ## Configuração padrão
 
-- Modelo: `gpt-oss:20b` (Ollama), temperatura 0, seed 42, raciocínio `low`.
-- Contexto: 32.768 tokens na seleção e 16.384 na geração de perguntas.
+- Seleção e geração: `gpt-oss:20b` (Ollama), temperatura 0, seed 42, raciocínio `low`. Contexto: 32.768 tokens na seleção e 16.384 na geração de perguntas.
 - Filtro: spaCy `pt_core_news_md`.
+- Juiz: `qwen3:14b` (Ollama), com raciocínio, temperatura 0,6, top_p 0,95, top_k 20, min_p 0 (os valores recomendados pelo model card do Qwen3), seed 42.
+- BM25: k1 = 1,2 e b = 0,75; texto em minúsculas, sem acentos, sem pontuação e sem as stopwords do spaCy.
+- Busca densa: `embeddinggemma` (Ollama), vetores de 768 dimensões, similaridade do cosseno, busca exata. Passagens maiores que o contexto do modelo (2.048 tokens) são divididas em subtrechos, sem corte, e a nota da passagem é a maior nota dos subtrechos.
 
 A configuração de cada execução fica registrada no próprio arquivo de saída.
 
 ## Requisitos
 
 - Python 3.9 ou mais recente.
-- Ollama com o modelo instalado: `ollama pull gpt-oss:20b`.
-- Etapas 5 e 6: `pip install -r requirements.txt` e `python -m spacy download pt_core_news_md`.
+- Ollama com os modelos instalados: `ollama pull gpt-oss:20b` (etapas 2 e 6), `ollama pull qwen3:14b` (etapa 10) e `ollama pull embeddinggemma` (etapa 12).
+- Etapas 5, 6, 11 e 12: `pip install -r requirements.txt`; etapas 5 e 6 também precisam de `python -m spacy download pt_core_news_md`.
 
 ## Formato dos exemplos
 
 - `examples/selection_examples_fictional.txt`: texto inserido no prompt de seleção, antes do formato de saída.
 - `examples/qa_examples_fictional.json`: `positivos` (passagem, tipo, pergunta, resposta, evidência literal, justificativa) e `negativos` (passagem, justificativa). Os projetos dos exemplos ficam de fora da geração.
+
+## Formato da anotação humana
+
+As etapas 9 a 11 usam uma amostra do dataset anotada por pessoas. A anotação foi feita fora deste repositório; os scripts esperam estes arquivos JSON:
+
+- **Amostra** (`amostra_anotacao.json`): `{"itens": [{"id", "projeto", "indice", "pergunta", "resposta", "passagem"}]}`, em que `indice` é a posição da pergunta na lista do projeto no dataset.
+- **Respostas de cada anotador**: `{"anotador": "<nome>", "respostas": [{"id", "pergunta", "clara", "correta", "especifica", "natural", "observacoes"}]}`, com cada critério igual a `"sim"`, `"parcialmente"` ou `"nao"`.
+
+Os quatro critérios:
+
+1. **Clara:** a pergunta é bem escrita e tem uma só leitura possível.
+2. **Correta:** a resposta responde à pergunta, e está de acordo com a passagem.
+3. **Específica:** alguém que não conhece o projeto entende a pergunta, e a resposta é definida.
+4. **Natural:** um especialista do domínio faria essa pergunta a um sistema de busca.
+
+Esses arquivos contêm o texto das perguntas e das passagens, por isso o `.gitignore` bloqueia arquivos `.json` (fora os exemplos fictícios) e `.html`.

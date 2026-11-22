@@ -8,6 +8,8 @@ Todos os modelos rodam **localmente** com o [Ollama](https://ollama.com). Os scr
 
 ## Etapas
 
+Os scripts ficam na pasta `scripts/`, e os exemplos fictícios, em `examples/`. Os comandos abaixo rodam a partir da raiz do repositório.
+
 | # | Script | Entrada → saída |
 |---|---|---|
 | 1 | `clean_corpus.py` | corpus original → corpus só com o código do projeto e os campos de texto, sem as palavras-chave. Os campos de título ficam no corpus e são pulados na etapa 2, sem chamar o modelo |
@@ -29,52 +31,52 @@ Todos os modelos rodam **localmente** com o [Ollama](https://ollama.com). Os scr
 
 ```bash
 # 1. Limpeza
-python clean_corpus.py corpus.json > corpus_clean.json
+python scripts/clean_corpus.py corpus.json > corpus_clean.json
 
 # 2. Seleção de passagens (gera corpus_clean.batch001.json, batch002, ...)
-python run_batches.py corpus_clean.json --examples examples/selection_examples_fictional.txt
+python scripts/run_batches.py corpus_clean.json --examples examples/selection_examples_fictional.txt
 #    Campos que falharam podem ser refeitos com chunks menores:
-python select_passages.py corpus_clean.json --examples examples/selection_examples_fictional.txt \
+python scripts/select_passages.py corpus_clean.json --examples examples/selection_examples_fictional.txt \
     --projects <projeto>.json --fields <campo> --chunk-chars 10000 > corpus_clean.retry_failed.json
 
 # 3. Verificação e estatísticas
-python verify_passages.py corpus_clean.json > verification.json
-python processing_stats.py corpus_clean.json > stats.json
+python scripts/verify_passages.py corpus_clean.json > verification.json
+python scripts/processing_stats.py corpus_clean.json > stats.json
 
 # 4. Junção
-python merge_passages.py corpus_clean.json > passages.json
+python scripts/merge_passages.py corpus_clean.json > passages.json
 
 # 5. Filtro (N = 10 palavras)
-python filter_passages.py passages.json --max-palavras 10 \
+python scripts/filter_passages.py passages.json --max-palavras 10 \
     --removidas passages_removed_N10.json > passages_filtered_N10.json
 
 # 6. Perguntas e respostas
-python generate_qa.py passages_filtered_N10.json --exemplos examples/qa_examples_fictional.json > qa.json
+python scripts/generate_qa.py passages_filtered_N10.json --exemplos examples/qa_examples_fictional.json > qa.json
 
 # 7. Resumo
-python analyze_qa.py qa.json --amostra 20
+python scripts/analyze_qa.py qa.json --amostra 20
 
 # 8. Dataset final (com uma rodada à parte para os projetos dos exemplos, passe as duas saídas e --exemplos)
-python build_dataset.py qa.json > qa_dataset.json
+python scripts/build_dataset.py qa.json > qa_dataset.json
 
 # 9. Concordância entre anotadores (formato dos arquivos de anotação: ver abaixo)
-python compare_annotations.py anotacao/respostas_anotacao_autora.json \
+python scripts/compare_annotations.py anotacao/respostas_anotacao_autora.json \
     anotacao/respostas_anotacao_especialista.json > agreement.txt
 
 # 10. LLM como juiz
-python judge_qa.py anotacao/amostra_anotacao.json --modelo qwen3:14b > judge_qwen3-14b.json
-python compare_judge.py anotacao/respostas_anotacao_especialista.json judge_qwen3-14b.json > judge_x_expert.txt
+python scripts/judge_qa.py anotacao/amostra_anotacao.json --modelo qwen3:14b > judge_qwen3-14b.json
+python scripts/compare_judge.py anotacao/respostas_anotacao_especialista.json judge_qwen3-14b.json > judge_x_expert.txt
 
 # 11. BM25 (o corpus completo é usado para o índice de projetos)
-python bm25_retrieval.py passages_filtered_N10.json qa_dataset.json --corpus corpus.json \
+python scripts/bm25_retrieval.py passages_filtered_N10.json qa_dataset.json --corpus corpus.json \
     --por-pergunta bm25_per_question.jsonl > bm25_results.txt
-python cross_bm25_annotation.py anotacao/amostra_anotacao.json \
+python scripts/cross_bm25_annotation.py anotacao/amostra_anotacao.json \
     anotacao/respostas_anotacao_especialista.json bm25_per_question.jsonl > bm25_x_annotation.txt
 
 # 12. Busca densa (primeiro um teste de tempo; depois a rodada completa continua dos vetores salvos)
-python dense_retrieval.py passages_filtered_N10.json qa_dataset.json --vetores vectors_embeddinggemma \
+python scripts/dense_retrieval.py passages_filtered_N10.json qa_dataset.json --vetores vectors_embeddinggemma \
     --limite-passagens 1000
-python dense_retrieval.py passages_filtered_N10.json qa_dataset.json --vetores vectors_embeddinggemma \
+python scripts/dense_retrieval.py passages_filtered_N10.json qa_dataset.json --vetores vectors_embeddinggemma \
     --por-pergunta dense_per_question.jsonl --bm25 bm25_per_question.jsonl > dense_results.txt
 ```
 

@@ -2,7 +2,7 @@
 
 Código do TCC (UFRGS) que constrói um dataset de perguntas e respostas a partir de um corpus de projetos de pesquisa, para avaliar sistemas de busca e RAG.
 
-**O corpus é confidencial e não está neste repositório.** Pelo mesmo motivo, os exemplos few-shot usados nos prompts foram substituídos por exemplos **fictícios** no mesmo formato (pasta `examples/`). Com os exemplos originais, os scripts geram exatamente a saída do trabalho.
+**O corpus é confidencial e não está neste repositório.** Pelo mesmo motivo, os exemplos few-shot usados nos prompts foram substituídos por exemplos **fictícios** no mesmo formato (pasta `examples/`). Com os exemplos originais, é possível que os scripts gerem a mesma saída do trabalho.
 
 Todos os modelos rodam **localmente** com o [Ollama](https://ollama.com). Os scripts recusam URLs que não sejam `localhost`, então nenhum texto do corpus sai da máquina.
 

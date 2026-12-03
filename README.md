@@ -22,7 +22,7 @@ Os scripts ficam na pasta `scripts/`, e os exemplos fictícios, em `examples/`. 
 | 8 | `build_dataset.py` + `check_near_duplicates.py` | saídas da etapa 6 → dataset final `{código do projeto: [{pergunta, resposta, passagem}]}`, com a regra de inclusão das perguntas (ver o próprio script); a checagem compara todas as perguntas de cada projeto do dataset, porque as perguntas marcadas que entram nele não passaram pela checagem de quase iguais da geração |
 | 9 | `compare_annotations.py` + `acceptance_agreement.py` | concordância entre os dois anotadores: concordância exata, kappa de Cohen (ponderado e Sim × não-Sim), alfa de Krippendorff ordinal e AC1 de Gwet, com intervalos de 95% por bootstrap; concordância na decisão de aceitar a pergunta (estrito e flexível), também com o juiz da etapa 10 |
 | 10 | `judge_qa.py` + `compare_judge.py` | um LLM local (qwen3:14b) avalia as mesmas perguntas com os quatro critérios; a concordância dele com cada anotador é medida como na etapa 9 |
-| 11 | `acervo_retrieval.py` + `cross_acervo_annotation.py` | cada pergunta busca, no corpus completo (anterior à seleção de passagens), o campo que contém a sua passagem e o seu projeto, com BM25 ou com busca densa (modelo de embeddings `embeddinggemma`); Hit@k e MRR@10. O cruzamento compara a recuperação das perguntas aceitas e não aceitas na anotação, com as duas buscas lado a lado |
+| 11 | `acervo_retrieval.py` + `acervo_densa_partes.py` + `acervo_bm25_partes.py` + `cross_acervo_annotation.py` | cada pergunta busca, no corpus completo (anterior à seleção de passagens), o campo que contém a sua passagem e o seu projeto, com BM25 ou com busca densa (modelo de embeddings `embeddinggemma`); Hit@k e MRR@10. `acervo_retrieval.py` indexa o campo inteiro; os dois scripts de partes dividem os campos em partes de até N tokens (512 e 128; 128 é a configuração principal), as mesmas nas duas buscas. O cruzamento compara a recuperação das perguntas aceitas e não aceitas na anotação, com as duas buscas lado a lado |
 | 12 | `acervo_densa_diagnostico.py` | diagnóstico da busca densa da etapa 11, a partir dos vetores e das posições salvos: conferências, acerto por tamanho e por tipo do campo de origem, e o campo que fica em 1º lugar quando a busca erra |
 | 13 | `lexical_overlap.py` | quanto cada pergunta copia as palavras da sua passagem (lemas das palavras de conteúdo e pares de palavras seguidas), no dataset e, para comparação, no PT-SQuAD (Paula et al., 2024), em que cada pergunta é comparada com a frase que contém a resposta |
 
@@ -85,9 +85,20 @@ python scripts/acervo_retrieval.py corpus.json qa_dataset.json --densa --vetores
 python scripts/acervo_retrieval.py corpus.json qa_dataset.json --densa --vetores vectors_embeddinggemma \
     --tokenizador embeddinggemma/tokenizer.model \
     --por-pergunta acervo_dense_per_question.jsonl > acervo_dense_results.txt
+#     com partes de até 128 tokens (configuração principal; repita com 512 para comparar):
+#     a densa primeiro, porque o BM25 lê as partes dos metadados da rodada densa
+python scripts/acervo_densa_partes.py corpus.json qa_dataset.json --tamanho-parte 128 \
+    --vetores vectors_embeddinggemma --tokenizador embeddinggemma/tokenizer.model \
+    --comparar-densa acervo_dense_per_question.jsonl --comparar-bm25 acervo_bm25_per_question.jsonl \
+    --por-pergunta acervo_dense_parts128_per_question.jsonl > acervo_dense_parts128_results.txt
+python scripts/acervo_bm25_partes.py corpus.json qa_dataset.json --tamanho-parte 128 \
+    --vetores vectors_embeddinggemma \
+    --comparar-bm25 acervo_bm25_per_question.jsonl --comparar-densa acervo_dense_per_question.jsonl \
+    --comparar-densa-partes acervo_dense_parts128_per_question.jsonl \
+    --por-pergunta acervo_bm25_parts128_per_question.jsonl > acervo_bm25_parts128_results.txt
 python scripts/cross_acervo_annotation.py anotacao/amostra_anotacao.json \
     anotacao/respostas_anotacao_especialista.json \
-    acervo_bm25_per_question.jsonl acervo_dense_per_question.jsonl > acervo_x_annotation.txt
+    acervo_bm25_parts128_per_question.jsonl acervo_dense_parts128_per_question.jsonl > acervo128_x_annotation.txt
 
 # 12. Diagnóstico da busca densa (lê os vetores e as posições da etapa 11; não chama o Ollama)
 python scripts/acervo_densa_diagnostico.py corpus.json qa_dataset.json --vetores vectors_embeddinggemma \
@@ -105,8 +116,8 @@ Os scripts nunca alteram os arquivos de entrada. Os resultados vão para a saíd
 - Seleção e geração: `gpt-oss:20b` (Ollama), temperatura 0, seed 42, raciocínio `low`. Contexto: 32.768 tokens na seleção e 16.384 na geração de perguntas.
 - Filtro: spaCy `pt_core_news_md`.
 - Juiz: `qwen3:14b` (Ollama), com raciocínio, temperatura 0,6, top_p 0,95, top_k 20, min_p 0 (os valores recomendados pelo model card do Qwen3), seed 42.
-- Busca (etapa 11): a unidade é o campo do corpus completo (todos os campos de texto, com títulos e palavras-chave, sem metadados), sem divisão de tamanho fixo. A nota do projeto é a maior nota dos seus campos.
-- BM25: cada campo é um documento; k1 = 1,2 e b = 0,75; texto em minúsculas, sem acentos, sem pontuação e sem as stopwords do spaCy.
+- Busca (etapa 11): a unidade avaliada é o campo do corpus completo (todos os campos de texto, com títulos e palavras-chave, sem metadados). A busca usa o campo inteiro (`acervo_retrieval.py`) ou partes de até N tokens (`acervo_densa_partes.py` e `acervo_bm25_partes.py`; 128 na configuração principal), formadas por frases inteiras, com uma frase repetida na fronteira e contadas com o tokenizador do `embeddinggemma`; campo que cabe em N tokens fica inteiro. A nota do campo é a maior nota das suas partes, e a do projeto, a maior nota dos seus campos.
+- BM25: cada campo (ou cada parte) é um documento; k1 = 1,2 e b = 0,75; texto em minúsculas, sem acentos, sem pontuação e sem as stopwords do spaCy.
 - Busca densa: `embeddinggemma` (Ollama), vetores de 768 dimensões, similaridade do cosseno, busca exata. Campos maiores que o contexto do modelo (2.048 tokens) são divididos em pedaços de frases inteiras, sem corte; os tokens das frases são contados com o tokenizador do próprio modelo, e a nota do campo é a maior nota dos pedaços.
 
 A configuração de cada execução fica registrada no próprio arquivo de saída.

@@ -22,8 +22,8 @@ Os scripts ficam na pasta `scripts/`, e os exemplos fictícios, em `examples/`. 
 | 8 | `build_dataset.py` + `check_near_duplicates.py` | saídas da etapa 6 → dataset final `{código do projeto: [{pergunta, resposta, passagem}]}`, com a regra de inclusão das perguntas (ver o próprio script); a checagem compara todas as perguntas de cada projeto do dataset, porque as perguntas marcadas que entram nele não passaram pela checagem de quase iguais da geração |
 | 9 | `compare_annotations.py` + `acceptance_agreement.py` | concordância entre os dois anotadores: concordância exata, kappa de Cohen (ponderado e Sim × não-Sim), alfa de Krippendorff ordinal e AC1 de Gwet, com intervalos de 95% por bootstrap; concordância na decisão de aceitar a pergunta (estrito e flexível), também com o juiz da etapa 10 |
 | 10 | `judge_qa.py` + `compare_judge.py` | um LLM local (qwen3:14b) avalia as mesmas perguntas com os quatro critérios; a concordância dele com cada anotador é medida como na etapa 9 |
-| 11 | `bm25_retrieval.py` + `cross_bm25_annotation.py` | busca esparsa: cada pergunta busca o seu projeto e a sua passagem com BM25 (Hit@k, MRR@10); o cruzamento compara a recuperação das perguntas aceitas e não aceitas na anotação |
-| 12 | `dense_retrieval.py` + `cross_dense_annotation.py` | busca densa no nível da passagem, com o modelo de embeddings `embeddinggemma`; mesmas métricas e regras da etapa 11, e comparação pergunta a pergunta com o BM25; o cruzamento faz a mesma comparação da etapa 11 com a busca densa, ao lado do BM25 |
+| 11 | `acervo_retrieval.py` + `cross_acervo_annotation.py` | cada pergunta busca, no corpus completo (anterior à seleção de passagens), o campo que contém a sua passagem e o seu projeto, com BM25 ou com busca densa (modelo de embeddings `embeddinggemma`); Hit@k e MRR@10. O cruzamento compara a recuperação das perguntas aceitas e não aceitas na anotação, com as duas buscas lado a lado |
+| 12 | `acervo_densa_diagnostico.py` | diagnóstico da busca densa da etapa 11, a partir dos vetores e das posições salvos: conferências, acerto por tamanho e por tipo do campo de origem, e o campo que fica em 1º lugar quando a busca erra |
 | 13 | `lexical_overlap.py` | quanto cada pergunta copia as palavras da sua passagem (lemas das palavras de conteúdo e pares de palavras seguidas), no dataset e, para comparação, no PT-SQuAD (Paula et al., 2024), em que cada pergunta é comparada com a frase que contém a resposta |
 
 `passage_results.py` reúne as funções de leitura usadas nas etapas 3 e 4.
@@ -76,43 +76,47 @@ python scripts/acceptance_agreement.py anotacao/respostas_anotacao_especialista.
 python scripts/judge_qa.py anotacao/amostra_anotacao.json --modelo qwen3:14b > judge_qwen3-14b.json
 python scripts/compare_judge.py anotacao/respostas_anotacao_especialista.json judge_qwen3-14b.json > judge_x_expert.txt
 
-# 11. BM25 (o corpus completo é usado para o índice de projetos)
-python scripts/bm25_retrieval.py passages_filtered_N10.json qa_dataset.json --corpus corpus.json \
-    --por-pergunta bm25_per_question.jsonl > bm25_results.txt
-python scripts/cross_bm25_annotation.py anotacao/amostra_anotacao.json \
-    anotacao/respostas_anotacao_especialista.json bm25_per_question.jsonl > bm25_x_annotation.txt
+# 11. Busca no corpus completo, com o campo como unidade: BM25 e busca densa
+#     (densa: primeiro um teste de tempo; depois a rodada completa continua dos vetores salvos)
+python scripts/acervo_retrieval.py corpus.json qa_dataset.json \
+    --por-pergunta acervo_bm25_per_question.jsonl > acervo_bm25_results.txt
+python scripts/acervo_retrieval.py corpus.json qa_dataset.json --densa --vetores vectors_embeddinggemma \
+    --tokenizador embeddinggemma/tokenizer.model --limite-campos 2000
+python scripts/acervo_retrieval.py corpus.json qa_dataset.json --densa --vetores vectors_embeddinggemma \
+    --tokenizador embeddinggemma/tokenizer.model \
+    --por-pergunta acervo_dense_per_question.jsonl > acervo_dense_results.txt
+python scripts/cross_acervo_annotation.py anotacao/amostra_anotacao.json \
+    anotacao/respostas_anotacao_especialista.json \
+    acervo_bm25_per_question.jsonl acervo_dense_per_question.jsonl > acervo_x_annotation.txt
 
-# 12. Busca densa (primeiro um teste de tempo; depois a rodada completa continua dos vetores salvos)
-python scripts/dense_retrieval.py passages_filtered_N10.json qa_dataset.json --vetores vectors_embeddinggemma \
-    --limite-passagens 1000
-python scripts/dense_retrieval.py passages_filtered_N10.json qa_dataset.json --vetores vectors_embeddinggemma \
-    --por-pergunta dense_per_question.jsonl --bm25 bm25_per_question.jsonl > dense_results.txt
-python scripts/cross_dense_annotation.py anotacao/amostra_anotacao.json \
-    anotacao/respostas_anotacao_especialista.json dense_per_question.jsonl \
-    --bm25 bm25_per_question.jsonl > dense_x_annotation.txt
+# 12. Diagnóstico da busca densa (lê os vetores e as posições da etapa 11; não chama o Ollama)
+python scripts/acervo_densa_diagnostico.py corpus.json qa_dataset.json --vetores vectors_embeddinggemma \
+    --densa acervo_dense_per_question.jsonl --bm25 acervo_bm25_per_question.jsonl > acervo_dense_diagnosis.txt
 
 # 13. Cópia de palavras (PT-SQuAD: pt_train-v1.1.json, em https://github.com/felipesfpaula/qgen_submission)
 python scripts/lexical_overlap.py --dataset qa_dataset.json > overlap.txt
 python scripts/lexical_overlap.py --squad pt_train-v1.1.json --amostra-squad 5000 > overlap_squad.txt
 ```
 
-Os scripts nunca alteram os arquivos de entrada. Os resultados vão para a saída padrão (`>`), e o progresso aparece no terminal. As etapas 2, 6, 10 e 12 salvam o progresso: rodar o mesmo comando de novo continua de onde parou. Os scripts de avaliação (9 a 13) e a checagem de quase iguais (etapa 8) imprimem só números e códigos, nunca texto do corpus; só o arquivo opcional `--saida-pares` da etapa 8 traz as perguntas, para leitura.
+Os scripts nunca alteram os arquivos de entrada. Os resultados vão para a saída padrão (`>`), e o progresso aparece no terminal. As etapas 2, 6, 10 e 11 (busca densa) salvam o progresso: rodar o mesmo comando de novo continua de onde parou. Os scripts de avaliação (9 a 13) e a checagem de quase iguais (etapa 8) imprimem só números e códigos, nunca texto do corpus; só o arquivo opcional `--saida-pares` da etapa 8 traz as perguntas, para leitura.
 
 ## Configuração padrão
 
 - Seleção e geração: `gpt-oss:20b` (Ollama), temperatura 0, seed 42, raciocínio `low`. Contexto: 32.768 tokens na seleção e 16.384 na geração de perguntas.
 - Filtro: spaCy `pt_core_news_md`.
 - Juiz: `qwen3:14b` (Ollama), com raciocínio, temperatura 0,6, top_p 0,95, top_k 20, min_p 0 (os valores recomendados pelo model card do Qwen3), seed 42.
-- BM25: k1 = 1,2 e b = 0,75; texto em minúsculas, sem acentos, sem pontuação e sem as stopwords do spaCy.
-- Busca densa: `embeddinggemma` (Ollama), vetores de 768 dimensões, similaridade do cosseno, busca exata. Passagens maiores que o contexto do modelo (2.048 tokens) são divididas em subtrechos, sem corte, e a nota da passagem é a maior nota dos subtrechos.
+- Busca (etapa 11): a unidade é o campo do corpus completo (todos os campos de texto, com títulos e palavras-chave, sem metadados), sem divisão de tamanho fixo. A nota do projeto é a maior nota dos seus campos.
+- BM25: cada campo é um documento; k1 = 1,2 e b = 0,75; texto em minúsculas, sem acentos, sem pontuação e sem as stopwords do spaCy.
+- Busca densa: `embeddinggemma` (Ollama), vetores de 768 dimensões, similaridade do cosseno, busca exata. Campos maiores que o contexto do modelo (2.048 tokens) são divididos em pedaços de frases inteiras, sem corte; os tokens das frases são contados com o tokenizador do próprio modelo, e a nota do campo é a maior nota dos pedaços.
 
 A configuração de cada execução fica registrada no próprio arquivo de saída.
 
 ## Requisitos
 
 - Python 3.9 ou mais recente.
-- Ollama com os modelos instalados: `ollama pull gpt-oss:20b` (etapas 2 e 6), `ollama pull qwen3:14b` (etapa 10) e `ollama pull embeddinggemma` (etapa 12).
+- Ollama com os modelos instalados: `ollama pull gpt-oss:20b` (etapas 2 e 6), `ollama pull qwen3:14b` (etapa 10) e `ollama pull embeddinggemma` (etapa 11, busca densa).
 - Etapas 5, 6, 11, 12 e 13: `pip install -r requirements.txt`; etapas 5, 6 e 13 também precisam de `python -m spacy download pt_core_news_md`.
+- Etapa 11, busca densa: o arquivo `tokenizer.model` do embeddinggemma, baixado de [google/embeddinggemma-300m](https://huggingface.co/google/embeddinggemma-300m) no Hugging Face (nos comandos acima, na pasta `embeddinggemma/`).
 
 ## Formato dos exemplos
 

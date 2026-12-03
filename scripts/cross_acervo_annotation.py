@@ -1,17 +1,20 @@
 #!/usr/bin/env python3
-"""Cross the dense retrieval ranks with the human annotation, side by side with BM25.
+"""Cross the retrieval ranks (acervo_retrieval.py) with the human annotation, BM25 and dense side by side.
 
-Same analysis as cross_bm25_annotation.py, for the dense retrieval
-(dense_retrieval.py --por-pergunta): for the annotated questions, groups them by
-the human labels (accepted × not accepted in the strict sense; and, per
-criterion, sim × not sim) and shows, for each group, how well the question
-retrieved its passage (any copy of the text counts) and its passage in the
-strict sense (only copies from its own project count). The dense retrieval has
-no project level.
+Inputs: the annotation sample and an annotator's answer file (formats in the
+README, "Formato da anotação humana"), and the per-question ranks written by
+acervo_retrieval.py --por-pergunta, in BM25 mode and in dense mode. The index
+unit is the field, and the project score is the score of its best field. For the annotated
+questions, groups them by the human labels (accepted × not accepted in the
+strict sense; and, per criterion, sim × not sim) and shows, for each group, how
+well the question retrieved:
+- the field that contains its source passage (any copy of the text counts);
+- that field in the strict sense (only fields from its own project count);
+- its project.
 
-Both query prompts of the dense run are shown: "busca" (task: search result,
-the main one) and "qa" (task: question answering). With --bm25, the BM25 ranks
-of the same questions are shown in the same table, for comparison.
+Both runs are needed: the BM25 run and the dense run (both query prompts of the
+dense run are shown: "busca", task: search result, the main one; and "qa", task:
+question answering).
 
 Checks before any metric (the script stops if one fails): unique ids and unique
 (project, position) in the sample; same question text in the sample and in the
@@ -19,22 +22,14 @@ human file; every criterion labeled sim, parcialmente or nao; exactly one record
 per question in each ranks file; the hash of the question text matches the
 sample; every rank is a positive integer or null.
 
-A hit means retrieving the question's own source passage (or a copy of its
-text). Another passage that also answers the question counts as a miss in this
-protocol.
-
-With --bm25, a paired table shows, for the same questions, which method found
-the passage in the top 10: both, only the dense retrieval (busca), only BM25, or
-neither.
-
-Inputs: the annotation sample and an annotator's answer file (formats in the
-README, "Formato da anotação humana"), and the per-question ranks written by
-dense_retrieval.py --por-pergunta (and, optionally, bm25_retrieval.py --por-pergunta).
+A paired table shows, for the same questions, which method found the field (and
+the project) in the top 10: both, only the dense retrieval (busca), only BM25,
+or neither.
 
 Usage:
-    python cross_dense_annotation.py anotacao/amostra_anotacao.json \
-        anotacao/respostas_anotacao_especialista.json dense_per_question.jsonl \
-        --bm25 bm25_per_question.jsonl > dense_x_annotation.txt
+    python cross_acervo_annotation.py anotacao/amostra_anotacao.json \
+        anotacao/respostas_anotacao_especialista.json \
+        acervo_bm25_per_question.jsonl acervo_dense_per_question.jsonl > acervo_x_annotation.txt
 
 Prints only numbers and ids. The results are descriptive and very uncertain
 because of the size of the groups. Input files are only read.
@@ -50,20 +45,31 @@ import sys
 from collections import Counter
 from pathlib import Path
 
-from bm25_retrieval import question_hash
+from acervo_retrieval import question_hash
 from compare_annotations import CRITERIA, LEVELS
 from compare_judge import load_human
 
 CUTOFFS = (1, 10)
-DENSE_LEVELS = (
-    ("densa_rank_passagem_busca", "densa (busca), qualquer cópia"),
-    ("densa_rank_passagem_mesmo_projeto_busca", "densa (busca), próprio projeto"),
-    ("densa_rank_passagem_qa", "densa (qa), qualquer cópia"),
-    ("densa_rank_passagem_mesmo_projeto_qa", "densa (qa), próprio projeto"),
-)
+
 BM25_LEVELS = (
-    ("bm25_rank_passagem", "BM25, qualquer cópia"),
-    ("bm25_rank_passagem_mesmo_projeto", "BM25, próprio projeto"),
+    ("bm25_rank_campo", "BM25, campo, qualquer cópia"),
+    ("bm25_rank_campo_mesmo_projeto", "BM25, campo, próprio projeto"),
+    ("bm25_rank_projeto", "BM25, projeto"),
+)
+DENSE_LEVELS = (
+    ("densa_rank_campo_busca", "densa (busca), campo, qualquer"),
+    ("densa_rank_campo_mesmo_projeto_busca", "densa (busca), campo, próprio"),
+    ("densa_rank_projeto_busca", "densa (busca), projeto"),
+    ("densa_rank_campo_qa", "densa (qa), campo, qualquer"),
+    ("densa_rank_campo_mesmo_projeto_qa", "densa (qa), campo, próprio"),
+    ("densa_rank_projeto_qa", "densa (qa), projeto"),
+)
+LEVELS_ALL = BM25_LEVELS + DENSE_LEVELS
+# (dense key, BM25 key, label) for the paired comparison, dense = "busca".
+PAIRS = (
+    ("densa_rank_campo_busca", "bm25_rank_campo", "campo, qualquer cópia"),
+    ("densa_rank_campo_mesmo_projeto_busca", "bm25_rank_campo_mesmo_projeto", "campo, próprio projeto"),
+    ("densa_rank_projeto_busca", "bm25_rank_projeto", "projeto"),
 )
 
 
@@ -93,17 +99,6 @@ def in_top(value: int | None, k: int = 10) -> bool:
     return value is not None and value <= k
 
 
-def paired(label: str, rows: list[dict], dense_key: str, bm25_key: str) -> None:
-    both = sum(in_top(r[dense_key]) and in_top(r[bm25_key]) for r in rows)
-    only_dense = sum(in_top(r[dense_key]) and not in_top(r[bm25_key]) for r in rows)
-    only_bm25 = sum(in_top(r[bm25_key]) and not in_top(r[dense_key]) for r in rows)
-    neither = len(rows) - both - only_dense - only_bm25
-    print(f"  {label} (n = {len(rows)})")
-    if rows:
-        print(f"    ambos {count(both, len(rows))} | só a densa {count(only_dense, len(rows))} | "
-              f"só o BM25 {count(only_bm25, len(rows))} | nenhum {count(neither, len(rows))}")
-
-
 def count(hits: int, n: int) -> str:
     return f"{hits}/{n} ({hits / n:.1%})"
 
@@ -121,12 +116,23 @@ def summary(label: str, rows: list[dict], levels: tuple) -> None:
         print(f"    {name:<32} {hits} | MRR@10 {mrr:.2f} | mediana {median_text}")
 
 
+def paired(label: str, rows: list[dict], dense_key: str, bm25_key: str) -> None:
+    both = sum(in_top(r[dense_key]) and in_top(r[bm25_key]) for r in rows)
+    only_dense = sum(in_top(r[dense_key]) and not in_top(r[bm25_key]) for r in rows)
+    only_bm25 = sum(in_top(r[bm25_key]) and not in_top(r[dense_key]) for r in rows)
+    neither = len(rows) - both - only_dense - only_bm25
+    print(f"  {label} (n = {len(rows)})")
+    if rows:
+        print(f"    ambos {count(both, len(rows))} | só a densa {count(only_dense, len(rows))} | "
+              f"só o BM25 {count(only_bm25, len(rows))} | nenhum {count(neither, len(rows))}")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("amostra", type=Path, help="amostra_anotacao.json (id -> projeto, indice, pergunta).")
-    parser.add_argument("humano", type=Path, help="Respostas de um anotador, ou a referência de comparar_anotacoes.html.")
-    parser.add_argument("densa", type=Path, help="Saída --por-pergunta do dense_retrieval.py.")
-    parser.add_argument("--bm25", type=Path, help="Saída --por-pergunta do bm25_retrieval.py, para comparar.")
+    parser.add_argument("humano", type=Path, help="Respostas de um anotador.")
+    parser.add_argument("bm25", type=Path, help="Saída --por-pergunta do acervo_retrieval.py (BM25).")
+    parser.add_argument("densa", type=Path, help="Saída --por-pergunta do acervo_retrieval.py --densa.")
     args = parser.parse_args()
 
     with args.amostra.open(encoding="utf-8") as file:
@@ -137,10 +143,10 @@ def main() -> None:
         sys.exit(f"Amostra com ids repetidos ({len(repeated_ids)}) ou (projeto, indice) repetidos ({len(repeated_keys)}).")
     sample = {item["id"]: item for item in items}
     name, scope, labels = load_human(args.humano)
-    files = {"da busca densa": ("densa_", load_ranks(args.densa, "da busca densa"))}
-    if args.bm25:
-        files["do BM25"] = ("bm25_", load_ranks(args.bm25, "do BM25"))
-    levels = DENSE_LEVELS + (BM25_LEVELS if args.bm25 else ())
+    files = {
+        "do BM25": ("bm25_", load_ranks(args.bm25, "do BM25")),
+        "da busca densa": ("densa_", load_ranks(args.densa, "da busca densa")),
+    }
 
     problems = []
     rows = []
@@ -168,48 +174,45 @@ def main() -> None:
         rows.append(row)
     if problems:
         sys.exit("Cruzamento interrompido, nenhuma métrica calculada:\n  " + "\n  ".join(problems))
-    missing = [key for key, _ in levels if any(key not in r for r in rows)]
+    missing = [key for key, _ in LEVELS_ALL if any(key not in r for r in rows)]
     if missing:
-        sys.exit(f"Campos ausentes nos arquivos de ranks: {', '.join(missing)}")
-    bad_ranks = sorted({r["id"] for r in rows for key, _ in levels if not valid_rank(r[key])})
+        sys.exit(f"Campos ausentes nos arquivos de ranks (os arquivos são do acervo_retrieval.py?): {', '.join(missing)}")
+    bad_ranks = sorted({r["id"] for r in rows for key, _ in LEVELS_ALL if not valid_rank(r[key])})
     if bad_ranks:
         sys.exit(f"Ranks inválidos (precisam ser inteiro positivo ou null): {', '.join(bad_ranks)}")
 
-    systems = "busca densa e BM25" if args.bm25 else "busca densa"
-    print(f"Humano: {name} ({args.humano.name}) | {len(labels)} {scope} | todas cruzadas com {systems} "
-          "e conferidas pelo hash")
-    print("Hit@k: perguntas com a passagem de origem entre as k primeiras. Não recuperada conta como erro.\n"
-          "Acerto = recuperar a passagem de origem (ou uma cópia do texto); outra passagem que também\n"
-          "responda conta como erro neste protocolo.\n"
+    print(f"Humano: {name} ({args.humano.name}) | {len(labels)} {scope} | todas cruzadas com o BM25 e a busca "
+          "densa no índice de campos, e conferidas pelo hash")
+    print("Hit@k: perguntas com o campo (ou o projeto) de origem entre os k primeiros. Não recuperado conta como erro.\n"
+          "Campo de origem = campo que contém a passagem de origem (ou uma cópia do texto); outro campo que também\n"
+          "responda conta como erro neste protocolo. Projeto: nota do projeto = nota do seu melhor campo.\n"
           "densa (busca) = prompt \"task: search result\" (o principal); densa (qa) = \"task: question answering\".")
     print("Resultados descritivos, com incerteza elevada devido ao tamanho dos grupos. Uma pergunta pode falhar\n"
           "em vários critérios: a diferença entre grupos de um critério não se deve só a esse critério.")
 
     print("\n=== Todas ===")
-    summary("todas", rows, levels)
+    summary("todas", rows, LEVELS_ALL)
     print("\n=== Aceitável estrito (sim nos 4) ===")
     accepted = [r for r in rows if all(r[c] == "sim" for c in CRITERIA)]
     not_accepted = [r for r in rows if r not in accepted]
-    summary("aceitas (critério estrito)", accepted, levels)
-    summary("não aceitas (critério estrito)", not_accepted, levels)
+    summary("aceitas (critério estrito)", accepted, LEVELS_ALL)
+    summary("não aceitas (critério estrito)", not_accepted, LEVELS_ALL)
     for criterion in CRITERIA:
         print(f"\n=== {criterion} ===")
-        summary("sim", [r for r in rows if r[criterion] == "sim"], levels)
-        summary("parcialmente ou não", [r for r in rows if r[criterion] != "sim"], levels)
+        summary("sim", [r for r in rows if r[criterion] == "sim"], LEVELS_ALL)
+        summary("parcialmente ou não", [r for r in rows if r[criterion] != "sim"], LEVELS_ALL)
 
-    if args.bm25:
-        print("\n=== Comparação pareada no Hit@10: densa (busca) × BM25, nas mesmas perguntas ===")
-        for (dense_key, _), (bm25_key, copy_label) in zip(DENSE_LEVELS[:2], BM25_LEVELS):
-            print(f" {copy_label.removeprefix('BM25, ')}")
-            paired("todas", rows, dense_key, bm25_key)
-            paired("aceitas (critério estrito)", accepted, dense_key, bm25_key)
-            paired("não aceitas (critério estrito)", not_accepted, dense_key, bm25_key)
+    print("\n=== Comparação pareada no Hit@10: densa (busca) × BM25, nas mesmas perguntas ===")
+    for dense_key, bm25_key, label in PAIRS:
+        print(f" {label}")
+        paired("todas", rows, dense_key, bm25_key)
+        paired("aceitas (critério estrito)", accepted, dense_key, bm25_key)
+        paired("não aceitas (critério estrito)", not_accepted, dense_key, bm25_key)
 
-    main_key = DENSE_LEVELS[0][0]
-    print("\n=== Perguntas com a passagem fora do top 10 na densa (busca, qualquer cópia) ===")
+    print("\n=== Perguntas com o campo fora do top 10 no BM25 ou na densa (busca), qualquer cópia ===")
     for r in rows:
-        if r[main_key] is None or r[main_key] > 10:
-            shown = " | ".join(f"{label} {'não recuperada' if r[key] is None else r[key]}" for key, label in levels)
+        if not in_top(r["bm25_rank_campo"]) or not in_top(r["densa_rank_campo_busca"]):
+            shown = " | ".join(f"{label} {'não recuperado' if r[key] is None else r[key]}" for key, label in LEVELS_ALL)
             not_sim = [c for c in CRITERIA if r[c] != "sim"]
             print(f"  {r['id']}: {shown} | critérios sem sim: {', '.join(not_sim) or 'nenhum'}")
 

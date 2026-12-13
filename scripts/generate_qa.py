@@ -1,42 +1,18 @@
 #!/usr/bin/env python3
-"""Generate up to 2 specific question/answer pairs per project with local Ollama.
+"""Gera até 2 pares de pergunta e resposta por projeto com um LLM local (Ollama).
 
-Each try is one model call on one passage. The model decides whether a
-relevant, self-contained and specific question can be answered by the
-passage; if so, it writes the question, a short answer taken from the
-passage, a verbatim evidence span and the question type (factual, como,
-por_que). Automatic checks run on every generated pair (see process()).
+Etapa 6 do README. Cada tentativa é uma chamada sobre uma passagem. O modelo decide se a passagem
+responde a uma pergunta específica e, se sim, escreve a pergunta, a resposta, a evidência literal
+e o tipo. As verificações automáticas estão em process().
 
-Per project:
-1. Passages starting with an infinitive ("Avaliar...") or with "Objetivo(s)"
-   are skipped; they do not count as tries.
-2. The other passages are tried from the longest to the shortest (passages of
-   the same length in a fixed-seed random order), up to --tentativas tries,
-   until --por-projeto questions are accepted.
-3. A question is accepted ("conta": true) when its evidence is found in the
-   passage and no warning was raised. Marked questions stay in the output
-   with "conta": false. A question almost equal to one already accepted for
-   the same project is discarded.
-Projects used in the few-shot examples are left out.
+Por projeto, as passagens iniciadas por infinitivo ou por "Objetivo" são puladas e não contam como
+tentativa. As demais são tentadas da maior para a menor, até --tentativas, até que --por-projeto
+perguntas contem. As perguntas marcadas ficam na saída com "conta": false. Os projetos das
+demonstrações ficam de fora.
 
-Usage:
-    # Sample of 100 projects:
-    python generate_qa.py passages_filtered.json --exemplos qa_examples.json --projetos 100 > qa_sample.json
-    # Same projects as a previous output:
-    python generate_qa.py passages_filtered.json --exemplos qa_examples.json --projetos-de qa_sample.json > qa_sample_b.json
-    # All projects:
-    python generate_qa.py passages_filtered.json --exemplos qa_examples.json > qa_all.json
-
-Input: {"project_code": ["passage", ...]} (output of filter_passages.py).
-Few-shot examples: JSON with "positivos" and "negativos" lists (see
-examples/qa_examples_fictional.json for the format).
-Progress: one JSONL line per try in <input>.qa_v3_progress.jsonl; re-running
-skips tries already done with the same settings, prompt and examples.
-Output (stdout): config, summary, questions and every try per project. The
-terminal shows progress and a summary in Portuguese.
-The input file is only read, never changed.
-
-Requires: pip install spacy && python -m spacy download pt_core_news_md
+Progresso: uma linha JSONL por tentativa em <entrada>.qa_v3_progress.jsonl; rodar de novo pula as
+tentativas já feitas com a mesma configuração. Saída: configuração, resumo, perguntas e todas as
+tentativas por projeto.
 """
 
 from __future__ import annotations

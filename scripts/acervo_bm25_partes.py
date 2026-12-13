@@ -1,48 +1,14 @@
 #!/usr/bin/env python3
-"""BM25 over the collection with the same parts as acervo_densa_partes.py.
+"""BM25 no corpus completo com os campos divididos nas mesmas partes de acervo_densa_partes.py.
 
-Complements acervo_densa_partes.py (decided by the author on 03/12/2026). With
-parts of 128 tokens, the dense retrieval reached BM25, but BM25 still indexed
-whole fields. This script indexes BM25 over the same parts, so both systems
-use the same unit.
+Etapa 11 do README. As partes não são recalculadas: suas posições são lidas dos metadados da
+rodada densa com o mesmo N (pasta --vetores), que deve ser uma rodada completa sobre os mesmos
+campos. Não chama o Ollama. Regra de acerto, preparação do texto, k1, b e desempate: os de
+acervo_retrieval.py; o IDF e o tamanho médio são calculados sobre as partes.
 
-The parts are not computed again: their character spans are read from the
-metadata of the dense run (campos_acervo_partes{N}.json in --vetores), so they
-are exactly the same. The metadata must come from a complete run over the same
-fields (same number of distinct texts and the same SHA-256 of their texts).
-Ollama is not used.
-
-Index: every field of acervo_retrieval.py (copies included, as in its BM25
-run). A field that the dense run kept whole is one document; a split field
-gives one document per part (the boundary sentence repeated in two parts, as
-in the dense run). Same text preparation, k1, b and tie rule as
-acervo_retrieval.py; the idf and the average length are those of the parts.
-Score of a field: the best score of its parts. Score of a project: the best
-score of its fields. A field (or project) with score 0 is not retrieved.
-
-Right answer: the same as acervo_retrieval.py (a field that contains the
-passage; strict: only fields of the question's own project; project: the
-question's own project). The fields that contain each passage are found in a
-second BM25 index of whole fields, as in acervo_retrieval.py.
-
-Optional comparison, by question: --comparar-bm25 (acervo_retrieval.py, whole
-fields), --comparar-densa (acervo_retrieval.py --densa, 2,048) and
---comparar-densa-partes (acervo_densa_partes.py with the same N). With them,
-the report has Hit@1 and Hit@10 by quartile of the size of the right field for
-every system given, with the same quartiles as acervo_densa_partes.py, and how
-many questions each pair of systems gets right in the top 10.
-
-stdout gets only aggregated numbers, the versions and the SHA-256 of the input
-files. --por-pergunta (optional) writes, for each question, the project code,
-its position, a short SHA-256 of the question text and the ranks, with no text.
-Input files are only read.
-
-Usage:
-    python acervo_bm25_partes.py corpus.json qa_dataset.json --tamanho-parte 128 \
-        --vetores vectors_embeddinggemma \
-        --comparar-bm25 acervo_bm25_per_question.jsonl --comparar-densa acervo_dense_per_question.jsonl \
-        --comparar-densa-partes acervo_dense_parts128_per_question.jsonl \
-        --por-pergunta acervo_bm25_parts128_per_question.jsonl > acervo_bm25_parts128_results.txt
+Com --comparar-bm25, --comparar-densa e --comparar-densa-partes, o relatório traz também o Hit@1
+e o Hit@10 por quartil de tamanho do campo de origem e quantas perguntas cada par de buscas
+acerta entre as 10 primeiras. --por-pergunta: mesmo formato de acervo_retrieval.py.
 """
 
 from __future__ import annotations

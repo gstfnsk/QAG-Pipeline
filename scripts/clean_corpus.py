@@ -1,23 +1,11 @@
 #!/usr/bin/env python3
-"""Reduce the original corpus to what the passage selection needs.
+"""Reduz o corpus original ao que a seleção de passagens usa.
 
-For every project:
-- metadados: keeps only ``codigoprojeto``;
-- chunks_sem (semantic chunks): removed;
-- chunks_est (structured fields): keeps every field except the keyword list
-  (``palavrachave``).
+Etapa 1 do README. Em cada projeto: dos metadados, fica só codigoprojeto; chunks_sem sai; de
+chunks_est, sai só palavrachave. Os campos de título ficam e são pulados por select_passages.py.
 
-Title fields (tituloprojeto, tituloatividade, tituloplanodeacao,
-tituloresultado) are kept here: select_passages.py skips them without calling
-the model, because they are short noun phrases with no complete fact.
-
-Usage:
-    python clean_corpus.py corpus.json > corpus_clean.json
-
-Input: {"<project file key>": {"metadados": {...}, "chunks_est": {...},
-"chunks_sem": {...}}, ...}. Output (stdout): same keys and order, with
-{"metadados": {"codigoprojeto": ...}, "chunks_est": {...}}. A summary goes to
-stderr. The input file is only read, never changed.
+Entrada: {"<chave do projeto>": {"metadados", "chunks_est", "chunks_sem"}}.
+Saída: as mesmas chaves, com {"metadados": {"codigoprojeto"}, "chunks_est"}.
 """
 
 from __future__ import annotations

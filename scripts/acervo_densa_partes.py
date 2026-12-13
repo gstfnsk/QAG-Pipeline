@@ -1,68 +1,19 @@
 #!/usr/bin/env python3
-"""Dense retrieval over the collection with fields split into parts of at most N tokens.
+"""Busca densa no corpus completo com os campos divididos em partes de até N tokens.
 
-Complements acervo_retrieval.py --densa (decided by the author on 03/12/2026).
-There, a field is split only when it does not fit the 2,048 tokens of the
-model, and one vector per long field tended to represent the topic of the
-field more than its specific facts. Here the part size is smaller, so the
-effect of the unit size can be measured. Two sizes were run: 512 tokens (the
-limit used in earlier work on the same collection, Dias, 2026) and 128 tokens
-(close to the 100-word blocks of DPR, Karpukhin et al., 2020, and to the size
-of the selected passages). The 128-token parts are the main configuration.
+Etapa 11 do README (N = 512 e 128; 128 é a configuração principal). Índice, regra de acerto,
+prefixos e vetores das perguntas: os de acervo_retrieval.py --densa, lidos da mesma pasta
+--vetores. Uma frase que não cabe sozinha em N tokens é dividida por palavras, e nenhuma parte
+passa de N pela contagem local. As partes de vários campos vão juntas em cada chamada (--lote).
 
-Everything else is the same as in acervo_retrieval.py: the index has the same
-fields (chunks_est, titles and keywords included, no metadata), the same rule
-for the right field (any field that contains the passage; strict: only fields
-of the question's own project) and the same project rule (best score among its
-fields). The same prompts are used, and the question vectors are read from the
-same --vetores folder (same model, prompts and num_ctx), so the questions are
-not embedded again.
+Os vetores ficam em --vetores com N no nome, e a rodada continua de onde parou. Os metadados
+guardam as posições das partes, lidas por acervo_bm25_partes.py. --limite-campos M gera vetores
+só para M campos, para medir o tempo.
 
-Rule for the parts (--tamanho-parte N, counted with the prompt prefix and the
-special tokens, as the 2,048 of acervo_retrieval.py):
-- a field that fits in N tokens keeps one vector, whole;
-- a longer field is split by whole sentences (the sentence splitter of the
-  passage selection), grouped while the sum of their token counts fits, with
-  one sentence repeated at the boundary; a sentence that does not fit alone is
-  split by words. This is the rule of acervo_retrieval.py with N in place of
-  2,048;
-- the tokens are counted locally, with the model's SentencePiece tokenizer
-  (--tokenizador). Each part is counted again as a whole and split in half if
-  it passes N, so no part is longer than N by the local count. Ollama is called
-  with num_ctx 2,048, so a part is never cut;
-- the score of a split field is the best score of its parts.
-The parts of many fields are sent to Ollama together (--lote parts per call),
-instead of one call per part.
-
-The field vectors go to the --vetores folder under a name with N
-(campos_acervo_partes{N}), so runs with different sizes do not mix and each one
-resumes where it stopped. The metadata file keeps the character spans of every
-part; acervo_bm25_partes.py reads them to index BM25 over the same parts.
---limite-campos M embeds only up to M fields and stops, to measure the speed
-before the full run.
-
-Optional comparison, by question: --comparar-densa (the --por-pergunta file of
-acervo_retrieval.py --densa) and --comparar-bm25 (the same for BM25). With
-them, the report also has Hit@1 and Hit@10 by quartile of the size of the
-right field, and how many questions kept, lost or gained the hit at 10 against
-the 2,048-token run. The size of the right field is the size of the first
-field of the question's own project that contains the passage, the same for
-every system.
-
-stdout gets only aggregated numbers, the versions and the SHA-256 of the input
-files. --por-pergunta (optional) writes, for each question, the project code,
-its position, a short SHA-256 of the question text and the ranks, with no text.
-Input files are only read.
-
-Usage:
-    # speed test (embeds the first N fields and stops; the vectors are kept)
-    python acervo_densa_partes.py corpus.json qa_dataset.json --tamanho-parte 128 \
-        --vetores vectors_embeddinggemma --tokenizador embeddinggemma/tokenizer.model --limite-campos 2000
-    # full run (continues from the saved vectors)
-    python acervo_densa_partes.py corpus.json qa_dataset.json --tamanho-parte 128 \
-        --vetores vectors_embeddinggemma --tokenizador embeddinggemma/tokenizer.model \
-        --comparar-densa acervo_dense_per_question.jsonl --comparar-bm25 acervo_bm25_per_question.jsonl \
-        --por-pergunta acervo_dense_parts128_per_question.jsonl > acervo_dense_parts128_results.txt
+Com --comparar-densa e --comparar-bm25, o relatório traz também o Hit@1 e o Hit@10 por quartil de
+tamanho do campo de origem e quantas perguntas mantiveram, perderam ou ganharam o acerto entre as
+10 primeiras em relação à rodada com o campo inteiro. --por-pergunta: mesmo formato de
+acervo_retrieval.py.
 """
 
 from __future__ import annotations

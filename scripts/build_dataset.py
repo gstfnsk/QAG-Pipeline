@@ -1,31 +1,16 @@
 #!/usr/bin/env python3
-"""Build the final QA dataset from one or more outputs of generate_qa.py.
+"""Monta o conjunto de dados final a partir de uma ou mais saídas do generate_qa.py.
 
-Inclusion rule. A generated question enters the dataset when its only possible
-problems are the ones reviewed and accepted:
-- conta: evidence found and no warning (the questions that counted during
-  generation);
-- evidencia_nao_encontrada: evidence not found in the passage, no warning;
-- possivel_sim_nao: the only warning is possivel_sim_nao, evidence found;
-- possivel_sim_nao_e_evidencia_nao_encontrada: the only warning is
-  possivel_sim_nao and the evidence was not found.
-Questions with any other warning stay out. There is no limit per project.
+Etapa 8 do README. Regra de inclusão: entram as perguntas que contaram na geração (evidência
+encontrada, sem aviso) e as que têm só a evidência não encontrada e/ou o aviso possivel_sim_nao.
+As demais ficam de fora. Não há limite por projeto.
 
-More than one run. generate_qa.py leaves out the projects whose passages are
-used as few-shot examples. If those projects are generated in a separate run,
-pass both outputs: they must use the same configuration (config_hash) and have
-no project in common. With --exemplos, questions generated from the very
-passage used as a few-shot example are also left out, because the model saw
-that passage, and its expected output, in the prompt.
+Com mais de uma saída (por exemplo, a rodada à parte dos projetos das demonstrações), todas devem
+ter a mesma configuração (config_hash) e nenhum projeto em comum. Com --exemplos, saem também as
+perguntas geradas a partir da própria passagem de uma demonstração.
 
-Usage:
-    python build_dataset.py qa.json > qa_dataset.json
-    python build_dataset.py qa.json qa_example_projects.json --exemplos qa_examples.json > qa_dataset.json
-
-Output (stdout): {"<project code>": [{"pergunta", "resposta", "passagem"}, ...], ...}
-with every project of the runs, sorted by code (projects without questions keep
-[]), and the questions of each project in generation order. A summary, with the
-count per origin and run, goes to stderr. Input files are only read, never changed.
+Saída: {"<código do projeto>": [{"pergunta", "resposta", "passagem"}, ...]}, com todos os
+projetos, ordenados pelo código (sem perguntas: []). O resumo vai para a saída de erro.
 """
 
 from __future__ import annotations

@@ -1,30 +1,14 @@
-"""Diagnosis of the dense retrieval over the collection: why the source field is found less often.
+"""Diagnóstico da busca densa da etapa 11: por que o campo de origem é encontrado com menos frequência.
 
-Reads the vectors saved by acervo_retrieval.py --densa and the ranks saved with
---por-pergunta (dense and BM25); it does not call Ollama nor embed anything.
-Only the "search result" prompt (variant "busca").
-
-1. Checks, to rule out a bug:
-   - the field and question vectors belong to the same lists of texts (SHA-256
-     of the texts, as in acervo_retrieval.py) and have norm 1; the zero rows are
-     exactly the split fields;
-   - the strict rank (only fields of the question's own project) is computed
-     again here and compared with the one in the dense ranks file.
-2. Hit@1 and Hit@10 (any copy counts; ranks from the --por-pergunta files),
-   dense and BM25, by group of the source field: split or not (by length
-   range), length quartile and field type.
-3. When the dense retrieval misses at Hit@1: the type of the field in 1st
-   place, whether it is from the same project, and its length.
-
-Source field of a question: the field of its own project that contains the
-passage (text_match); if more than one does, the one with the best dense score,
-the same that defines the strict rank.
-
-stdout gets only numbers and field names (no corpus text).
-
-Usage:
-    python acervo_densa_diagnostico.py corpus.json qa_dataset.json --vetores vectors_embeddinggemma \
-        --densa acervo_dense_per_question.jsonl --bm25 acervo_bm25_per_question.jsonl > acervo_dense_diagnosis.txt
+Etapa 12 do README. Lê os vetores e as posições salvos por acervo_retrieval.py (--densa e
+--por-pergunta); não chama o Ollama. Usa só o prefixo de busca ("task: search result").
+1. Conferências: vetores e textos correspondem (SHA-256) e têm norma 1, e a posição estrita é
+   recalculada e comparada com a do arquivo de posições.
+2. Hit@1 e Hit@10 da densa e do BM25 por grupo do campo de origem: dividido ou não, quartil de
+   tamanho e tipo de campo.
+3. Quando a densa erra no Hit@1: tipo, projeto e tamanho do campo que fica em 1º lugar.
+Campo de origem: o campo do próprio projeto que contém a passagem; se houver mais de um, o de
+maior nota na busca densa. Imprime só números e nomes de campos.
 """
 
 from __future__ import annotations

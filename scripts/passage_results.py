@@ -1,14 +1,8 @@
-"""Shared helpers to read the final passage-selection results.
+"""Funções de leitura dos resultados da seleção de passagens, usadas nas etapas 3 e 4.
 
-Used by merge_passages.py, verify_passages.py and processing_stats.py.
-Only reads files; never writes or changes them.
-
-Files used, next to the corpus (e.g. ``corpus_clean.json``):
-- ``corpus_clean.batchNNN.json``: reduced results of each batch (run_batches.py);
-- ``corpus_clean.retry_failed.json`` (optional): re-run of fields that
-  failed; its fields replace the same fields from the batches;
-- ``corpus_clean.progress.<timestamp>.json``: full details per run.
-Copies such as ``... 2.json`` (made by iCloud/Finder) are ignored.
+Arquivos lidos, ao lado do corpus: <corpus>.batchNNN.json (lotes do run_batches.py),
+<corpus>.retry_failed.json (opcional; substitui os mesmos campos dos lotes) e
+<corpus>.progress.<data>.json (detalhes de cada rodada). Cópias como "... 2.json" são ignoradas.
 """
 
 from __future__ import annotations

@@ -1,25 +1,11 @@
 #!/usr/bin/env python3
-"""Agreement between two human annotators, and acceptance rates of the first.
+"""Concordância entre dois anotadores humanos e taxas de aceitação do primeiro.
 
-Inputs are the annotators' answer files (format in the README, "Formato da
-anotação humana"): each criterion is "sim", "parcialmente" or "nao".
-
-Usage:
-    python compare_annotations.py anotacao/respostas_anotacao_autora.json \
-        anotacao/respostas_anotacao_especialista.json > agreement.txt
-
-Prints only numbers and question ids (A001...), never question text, so the
-output can be shared. Per criterion, on the questions both annotated:
-- exact agreement;
-- Cohen's kappa with linear weights (the scale is ordinal: nao < parcialmente < sim);
-- Krippendorff's alpha, ordinal;
-- Cohen's kappa after collapsing to sim × not sim;
-- Gwet's AC1 on sim × not sim (Gwet, 2008), which is less affected than kappa
-  when almost everything is "sim" (the kappa paradox, Feinstein & Cicchetti, 1990);
-with 95% bootstrap intervals (2,000 resamples, seed 42). Also: the acceptance
-rates of each annotator (strict: sim in all 4; with reservations: no "nao"),
-with Wilson 95% intervals, and the list of disagreements by id.
-Input files are only read, never changed.
+Etapa 9 do README. Por critério: concordância exata, kappa ponderado (pesos lineares), alfa de
+Krippendorff ordinal, e kappa de Cohen e AC1 de Gwet com as classes "sim" e "não-sim", com
+intervalos de 95% por bootstrap percentil (2.000 reamostragens, seed 42). Também: taxas de
+aceitação (estrito e com ressalvas) com intervalos de Wilson e a lista de divergências por id.
+Imprime só números e ids.
 """
 
 from __future__ import annotations

@@ -1,33 +1,14 @@
 #!/usr/bin/env python3
-"""Look for near-duplicate questions inside each project of the final dataset.
+"""Procura perguntas quase iguais dentro de cada projeto do conjunto de dados final.
 
-During generation (generate_qa.py), a new question is compared only with the
-questions already accepted for the same project ("conta"): with a Jaccard
-similarity of content stems at or above the threshold, it is discarded.
-Questions marked by the checks are never added to that list, so they are never
-compared with each other, and a question accepted after them is not compared
-with them. Since some kinds of marked questions enter the final dataset
-(build_dataset.py), the dataset may contain near-duplicates.
+Etapa 8 do README. Na geração, as perguntas marcadas pelas verificações não são comparadas entre
+si, e algumas entram no conjunto final. Aqui, todos os pares de perguntas do mesmo projeto são
+comparados, com a mesma função e o mesmo limiar da geração (generate_qa.similarity,
+DUPLICATE_THRESHOLD).
 
-This script compares every pair of questions of the same project, with the
-same similarity function and threshold used in the generation
-(generate_qa.similarity, DUPLICATE_THRESHOLD), and also reports identical
-questions and other ranges for context.
-
---geracao (optional) takes the outputs of generate_qa.py used to build the
-dataset, to tell which pairs involve marked questions (same inclusion rule as
-build_dataset.origin). The origin is looked up by question text; two questions
-of a project with the same text and different origins are reported as
-"ambígua". Pairs of two "conta" questions should not exist, because the
-generation prevents them: their count works as a check.
-
-Usage:
-    python check_near_duplicates.py qa_dataset.json --geracao qa.json qa_example_projects.json \
-        --saida-pares near_duplicate_pairs.txt > near_duplicates.txt
-
-stdout gets only counts, project codes and question positions. --saida-pares
-(optional) writes every pair at or above the threshold with both questions and
-answers, for reading. Input files are only read.
+Com --geracao (as saídas do generate_qa.py), indica quais pares envolvem perguntas marcadas. Pares
+de duas perguntas que contaram não deveriam existir: a contagem deles serve de conferência.
+A saída padrão traz só contagens, códigos e posições; --saida-pares grava os pares com o texto.
 """
 
 from __future__ import annotations

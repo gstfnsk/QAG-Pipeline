@@ -1,95 +1,23 @@
 #!/usr/bin/env python3
-"""Retrieval over the collection: can each question retrieve the field and the project it came from?
+"""Busca no corpus completo: cada pergunta recupera o campo e o projeto de onde veio?
 
-Every question of the official dataset ({project: [{pergunta, resposta,
-passagem}]}) is a query, run against the whole collection (the complete corpus
-before the passage selection), not only against the selected passages.
+Etapa 11 do README, com o campo inteiro como unidade. Uma busca por rodada: BM25 (padrão) ou
+densa (--densa); a configuração das duas está no README ("Configuração padrão").
 
-Index unit: the field (decided by the author on 02/12/2026). Every text value
-of chunks_est, titles and keywords included; metadata (acronyms, names of
-leaders) left out. Blank fields are skipped; list values are joined by line
-breaks. Fields are ordered by project code and by their order in the project,
-and this order breaks ties. No fixed-size splitting: the goal is not to test
-different segmentations.
+Acerto no nível do campo: qualquer campo que contenha a passagem como trecho literal (text_match
+de verify_passages.py); na contagem estrita, só os campos do próprio projeto. No nível do
+projeto: o próprio projeto, com a nota do seu melhor campo. No BM25, um campo ou projeto com
+nota 0 não é recuperado e conta como erro.
 
-Right answer, at two levels:
-- field: a field that contains the question's passage as a literal excerpt,
-  checked with text_match from verify_passages.py (exact, or ignoring
-  differences in whitespace; passages with " [...] " must have their parts in
-  order). Copies (boilerplate): any field that contains the passage counts; in
-  the strict count, only fields of the question's own project. Results without
-  the questions whose passage has copies in other projects are also reported;
-- project: the question's own project. The score of a project is the best
-  score among its fields.
-To find the fields that contain a passage without reading the whole collection
-for every question, only the fields that have the rarest words of the passage
-(from the BM25 inverted index) are checked with text_match. If no field of the
-question's own project is found that way, the fields of that project are also
-checked one by one, and the number of such cases is reported.
+Busca densa: os textos vão com truncate=false. Um campo maior que 2.048 tokens é dividido em
+pedaços de frases inteiras, contados com o tokenizador local (--tokenizador); a contagem é
+conferida com o Ollama em frases fixas, sem texto do corpus. Campos iguais recebem um único
+vetor. Os vetores ficam em --vetores, a rodada continua de onde parou, e o script recusa misturar
+vetores de outro modelo, prefixo, regra de divisão ou corpus. --limite-campos N gera vetores só
+para N campos, para medir o tempo.
 
-Two systems, one per run:
-- BM25 (default; Robertson & Zaragoza, 2009), each whole field is a document,
-  with the non-negative idf used by Lucene:
-      idf(t) = ln(1 + (N - df + 0.5) / (df + 0.5))
-      score(q, d) = sum over distinct terms t of q of
-                    idf(t) * tf * (k1 + 1) / (tf + k1 * (1 - b + b * len(d) / avg_len))
-  k1 = 1.2 and b = 0.75 by default. Scores are summed in float64, over the
-  query terms in alphabetical order, so they are the same in every run. Text
-  preparation: lowercase, accents removed, punctuation removed, Portuguese
-  stopwords removed (spaCy's list, no model needed); no stemming or lemmas;
-  single letters are kept (N, P, K, g, m). A field with score 0 (no word in
-  common with the question) is not retrieved; a project with score 0 in all its
-  fields is not retrieved. A question whose source is not retrieved counts as a
-  miss and stays in the denominator.
-- dense (--densa): embeddinggemma (300M, Google) in the local Ollama, chosen by
-  the author on 20/11/2026 because it was evaluated on native Brazilian
-  Portuguese tasks (MTEB-BR, Stekel, 2026). Prompts from the model card:
-  field "title: none | text: <field>"; question, two variants run side by side:
-  "task: search result | query: <question>" (the default for retrieval) and
-  "task: question answering | query: <question>". Vectors are L2-normalized and
-  the score is the cosine similarity, computed against every field (exact
-  search, no approximate index), so every question gets a rank.
-  Long fields: the model reads at most 2,048 tokens, and nothing is cut. Inputs
-  are sent with truncate=false, so Ollama refuses a text that does not fit. A
-  refused field is split into pieces: its sentences (the splitter of the
-  passage selection) are packed in order while the sum of their token counts
-  fits the context minus the prompt prefix; the last sentence of a piece is
-  repeated at the start of the next one when it fits; a sentence that alone
-  does not fit is split by words (a sequence with no spaces, by characters).
-  The sentences are counted locally, with the model's own SentencePiece
-  tokenizer (--tokenizador, the tokenizer.model of embeddinggemma), instead of
-  one Ollama call per sentence (decided by the author on 02/12/2026, to save
-  time); Ollama counts only the prompt prefix, once. The local count is
-  checked against Ollama on a few fixed sentences (no corpus text), and the
-  difference is printed. Ollama has the last word: a piece it refuses is split
-  in half. The script checks that every non-blank character of the field is in
-  some piece. The score of a split field is the best score of its pieces.
-  Identical field texts are embedded once. The vectors are saved in --vetores
-  (a folder) with a metadata file; a stopped run continues where it stopped,
-  and the script refuses to mix vectors of another model, prompt, splitting
-  rule or collection. --limite-campos N embeds only up to N fields and stops,
-  to measure the speed before the full run.
-
-Metrics: Hit@1, @5, @10, @100 (share of questions with at least one accepted
-document in the top k) and MRR@10. Precision and recall are not used: each
-question has one known relevant document, its source; other fields may answer
-it but are not known.
-
-stdout gets only aggregated numbers, the versions and the SHA-256 of the input
-files. --por-pergunta (optional) writes, for each question, the project code,
-its position, a short SHA-256 of the question text and the ranks, with no text.
-Input files are only read.
-
-Usage:
-    python acervo_retrieval.py corpus.json qa_dataset.json \
-        --por-pergunta acervo_bm25_per_question.jsonl > acervo_bm25_results.txt
-    # dense: speed test (embeds the first N fields and stops; the vectors are kept)
-    python acervo_retrieval.py corpus.json qa_dataset.json --densa --vetores vectors_embeddinggemma \
-        --tokenizador embeddinggemma/tokenizer.model --limite-campos 2000
-    # dense: full run (continues from the saved vectors)
-    python acervo_retrieval.py corpus.json qa_dataset.json --densa --vetores vectors_embeddinggemma \
-        --tokenizador embeddinggemma/tokenizer.model \
-        --por-pergunta acervo_dense_per_question.jsonl > acervo_dense_results.txt
+Medidas: Hit@1, @5, @10, @100 e MRR@10. --por-pergunta grava, para cada pergunta, o código do
+projeto, a posição, um SHA-256 curto da pergunta e as posições recuperadas, sem texto.
 """
 
 from __future__ import annotations

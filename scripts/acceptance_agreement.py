@@ -1,29 +1,11 @@
 #!/usr/bin/env python3
-"""Agreement on acceptance (strict and flexible) between the expert and the author, and the expert and the judge.
+"""Concordância na decisão de aceitar a pergunta (estrito e com ressalvas): especialista × autora e especialista × juiz.
 
-Two binary labels per question, from the four criteria:
-- strict acceptable: sim in all four criteria;
-- flexible acceptable: no "nao" in any criterion (sim or parcialmente in all).
-For each pair (author × expert, judge × expert), on the questions both labeled,
-prints the exact agreement (no interval), Cohen's kappa and Gwet's AC1 with 95%
-bootstrap intervals, and the 2×2 table. Same functions as compare_annotations.py:
-the bootstrap resamples questions (the pair of labels stays together), 2,000
-resamples, seed 42, percentile interval; resamples where kappa is undefined
-(both raters gave a single category) are skipped, and no interval is shown if
-more than half are. AC1 always uses the two categories (accepted, not accepted),
-even when one is not observed.
-The strict rows repeat what compare_annotations.py and compare_judge.py already
-print: they work as a check.
-
-Annotation files: format in the README ("Formato da anotação humana"); the
-judge file is the output of judge_qa.py.
-
-Usage:
-    python acceptance_agreement.py anotacao/respostas_anotacao_especialista.json \
-        --autora anotacao/respostas_anotacao_autora.json \
-        --juiz judge_output.json > acceptance_agreement.txt
-
-Prints only numbers. Input files are only read.
+Etapa 9 do README. Aceitável estrito: "sim" nos quatro critérios; com ressalvas: nenhum "nao".
+Imprime a concordância exata, o kappa de Cohen e o AC1 de Gwet, com intervalos de 95% por
+bootstrap (as mesmas funções de compare_annotations.py), e a tabela 2×2. As linhas do sentido
+estrito repetem o que compare_annotations.py e compare_judge.py imprimem e servem de conferência.
+Imprime só números.
 """
 
 from __future__ import annotations
@@ -38,7 +20,7 @@ from compare_annotations import CRITERIA, LEVELS, bootstrap, cohen_kappa, fmt, g
 
 RULES = (
     ("aceitável estrito (sim nos 4)", lambda a: all(a[c] == "sim" for c in CRITERIA)),
-    ("aceitável flexível (nenhum não)", lambda a: all(a[c] in ("sim", "parcialmente") for c in CRITERIA)),
+    ("aceitável com ressalvas (nenhum não)", lambda a: all(a[c] in ("sim", "parcialmente") for c in CRITERIA)),
 )
 
 

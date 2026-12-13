@@ -1,15 +1,9 @@
 #!/usr/bin/env python3
-"""Run select_passages.py over the input in batches.
+"""Roda o select_passages.py sobre a entrada, em lotes.
 
-Usage:
-    python run_batches.py documents.json --examples selection_examples.txt
-    python run_batches.py documents.json --batch-size 50 --examples selection_examples.txt
-
-Batch k holds projects (k-1)*N+1 .. k*N, in the input file's order. Each
-batch's result goes next to the input as ``documents.batch001.json``,
-``documents.batch002.json``, ... A batch whose file already exists is skipped,
-so re-running only does the missing (or failed) batches. Any other options
-(e.g. ``--examples``, ``--model``, ``--think``) are passed through to the selection script.
+Etapa 2 do README. O lote k tem os projetos (k-1)*N+1 a k*N, na ordem da entrada, e vai para
+<entrada>.batch001.json, batch002 etc. Um lote cujo arquivo já existe é pulado. As demais opções
+(--examples, --model, --think) são repassadas ao select_passages.py.
 """
 
 from __future__ import annotations

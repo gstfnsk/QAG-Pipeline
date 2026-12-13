@@ -1,34 +1,15 @@
 #!/usr/bin/env python3
-"""Remove short passages that only name an action or announce a future one.
+"""Remove passagens curtas que só nomeiam uma ação ou anunciam uma ação futura.
 
-The passage type comes from spaCy grammar analysis (pt_core_news_md):
-- infinitivo: first word is a verb in the infinitive ("Avaliar...");
-- substantivo_de_acao: first word is a noun (or capitalized noun tagged as
-  proper noun) and the passage has no conjugated verb ("Montagem dos equipamentos.");
-- futuro: the main verb of the first sentence is in the future
-  ("Serão avaliados...", "Os dados serão analisados...").
+Etapa 5 do README. Testes, com o spaCy (pt_core_news_md): infinitivo ("Avaliar..."), substantivo
+sem verbo conjugado ("Montagem dos equipamentos.") e futuro ("Os dados serão analisados."). A
+passagem é removida quando tem até N palavras (--max-palavras; para o futuro,
+--max-palavras-futuro, padrão 10), não tem marcador de justificativa (JUSTIFICATION_MARKERS) e
+cai em um dos testes.
 
-A justification marker ("para", "por meio de", "visando", "porque"...) means
-the passage says why or how something is done. A passage is removed when it
-has no justification marker and:
-- infinitivo / substantivo_de_acao: at most N words (--max-palavras / --ver-removidas);
-- futuro: at most --max-palavras-futuro words (default 10).
-
-Usage:
-    # Random samples per type and length band:
-    python filter_passages.py passages.json --amostras > samples.txt
-    # Every passage that would be removed with N=10 (nothing is filtered):
-    python filter_passages.py passages.json --ver-removidas 10 > removed_N10.txt
-    # Filter:
-    python filter_passages.py passages.json --max-palavras 10 \
-        --removidas passages_removed_N10.json > passages_filtered_N10.json
-
-Input: {"project_code": ["passage", ...]} (output of merge_passages.py).
-Output (stdout): the same structure without the removed passages; the removed
-ones go to --removidas, with project, text, type and word count.
-The input file is only read, never changed.
-
-Requires: pip install spacy && python -m spacy download pt_core_news_md
+Também: --amostras (amostras por tipo e faixa de tamanho) e --ver-removidas N (lista o que seria
+removido, sem filtrar). Entrada: saída do merge_passages.py. Saída: a mesma estrutura sem as
+passagens removidas, que vão para --removidas.
 """
 
 from __future__ import annotations

@@ -1,12 +1,8 @@
 """Resume uma ou mais saídas do generate_qa.py, para comparar rodadas.
 
-Uso:
-    python analyze_qa.py rodada_a.json rodada_b.json
-    python analyze_qa.py rodada_a.json --amostra 20 > amostra.txt
-
-Para cada arquivo: taxa de perguntas que contam por tamanho da passagem,
-tempo por chamada e projetos incompletos. Com --amostra N, imprime N perguntas
-que contam, sorteadas (seed 42), com a passagem, para leitura manual.
+Etapa 7 do README. Para cada arquivo: taxa de perguntas que contam por tamanho da passagem, tempo
+por chamada e projetos incompletos. Com --amostra N, imprime N perguntas que contam, sorteadas
+(seed 42), com a passagem, para leitura.
 """
 import argparse
 import json

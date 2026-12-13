@@ -1,14 +1,9 @@
 #!/usr/bin/env python3
-"""Describe the passage-selection processing: setup, time, calls and output.
+"""Descreve o processamento da seleção de passagens: configuração, tempo, chamadas e saída.
 
-Usage:
-    python processing_stats.py corpus_clean.json > stats.json
-
-Uses the final results (batches + retried fields) and, for time and tokens,
-the detailed records in the progress files. Times per project/field are the
-model's own time (Ollama ``total_duration``); clock time is only known per
-batch run. The terminal shows a summary in Portuguese; the JSON (stdout) has
-every number. Existing files are only read, never changed.
+Etapa 3 do README. Usa os resultados finais (lotes e campos refeitos) e, para tempo e tokens, os
+arquivos de progresso. O tempo por projeto ou campo é o do modelo (total_duration do Ollama); o
+tempo de relógio só é conhecido por lote. O terminal mostra um resumo; o JSON tem todos os números.
 """
 
 from __future__ import annotations

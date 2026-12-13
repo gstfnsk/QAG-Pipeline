@@ -1,26 +1,10 @@
 #!/usr/bin/env python3
-"""Measure how much each question copies words from its passage.
+"""Mede quanto cada pergunta copia as palavras da sua passagem.
 
-For every question: the share of its content-word lemmas that also appear in
-the passage (unigram overlap) and the share of its consecutive content-lemma
-pairs that also appear in the passage (bigram overlap, i.e. copied phrases).
-Lemmas come from spaCy (pt_core_news_md), so "avaliadas" and "avaliar" match.
-
-The same measure can be computed on a SQuAD-format file (e.g. PT-SQuAD, the
-Portuguese translation of SQuAD 1.1 from Paula et al., 2024) for comparison.
-SQuAD paragraphs are much longer than our passages, so each SQuAD question is
-compared only with the sentence that contains its answer.
-
-PT-SQuAD (pt_train-v1.1.json) is public, in the repository of Paula et al. (2024):
-https://github.com/felipesfpaula/qgen_submission
-
-Usage:
-    python lexical_overlap.py --dataset qa_dataset.json > overlap.txt
-    python lexical_overlap.py --squad pt_train-v1.1.json --amostra-squad 5000 > overlap_squad.txt
-
-Requires: pip install spacy && python -m spacy download pt_core_news_md
-
-Only aggregated numbers are printed. Input files are only read, never changed.
+Etapa 13 do README. Para cada pergunta: a proporção dos lemas das suas palavras de conteúdo que
+aparecem na passagem e a proporção dos seus pares de lemas seguidos que aparecem nela. Com
+--squad, a mesma medida no PT-SQuAD, em que cada pergunta é comparada só com a frase que contém
+a resposta. Imprime só números agregados.
 """
 
 from __future__ import annotations

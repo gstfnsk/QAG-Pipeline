@@ -1,18 +1,12 @@
 #!/usr/bin/env python3
-"""Check that every selected passage really comes from the original document.
+"""Confere que toda passagem selecionada vem do documento original.
 
-Usage:
-    python verify_passages.py corpus_clean.json > verification.json
-
-For each passage (batches + retried fields) it checks:
-1. texto: the text is in the original field. First an exact match; if that
-   fails, a match ignoring spaces/line breaks. Passages made of non-adjacent
-   sentences (" [...] ") must have each part in the field, in order.
-2. ids: rebuilding the passage from its sentence_ids gives the same text.
-3. sobreposição: no sentence is used by two passages of the same field.
-
-The terminal shows a summary; the JSON (stdout) has the summary and every
-problem found. Existing files are only read, never changed.
+Etapa 3 do README. Para cada passagem:
+1. texto: está no campo original, exatamente ou ignorando espaços e quebras de linha; passagens
+   com " [...] " devem ter cada parte no campo, em ordem;
+2. ids: remontar a passagem pelos números das frases dá o mesmo texto;
+3. sobreposição: nenhuma frase está em duas passagens do mesmo campo.
+O terminal mostra um resumo; o JSON tem o resumo e cada problema encontrado.
 """
 
 from __future__ import annotations

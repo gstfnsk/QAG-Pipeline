@@ -1,23 +1,14 @@
 #!/usr/bin/env python3
-"""Evaluate the annotated questions with a local LLM judge (Ollama chat API).
+"""Avalia as perguntas anotadas com um LLM local como juiz (Ollama).
 
-The judge sees, for each question, the passage, the question and the answer,
-and marks each of the 4 annotation criteria as sim / parcialmente / nao. The
-definitions start from those shown to the human annotators (see "Formato da
-anotação humana" in the README), with clarifications (METHOD_VERSION 2). It runs only against a local Ollama.
+Etapa 10 do README. Para cada item, o juiz recebe a passagem, a pergunta e a resposta, marca os
+quatro critérios com "sim", "parcialmente" ou "nao" e justifica os que não recebem "sim". As
+definições partem do guia dos anotadores humanos, com esclarecimentos (METHOD_VERSION 2).
 
-Usage:
-    python judge_qa.py anotacao/amostra_anotacao.json --modelo qwen3:14b > judge_qwen3-14b.json
-    python judge_qa.py anotacao/amostra_anotacao.json --modelo qwen3:14b --limite 3 > test.json
-
-Input: the annotation sample, {"itens": [{"id", "pergunta", "resposta", "passagem", ...}]}. Output (stdout):
-{"config": {...}, "avaliacoes": [{"id", "clara", "correta", "especifica",
-"natural", "justificativa", "segundos", "tokens_prompt", "tokens_saida"}, ...]}.
-An item that fails (context exceeded, runaway answer) gets "erro" instead of
-the marks. The terminal shows only progress, never the marks, so the human
-annotators stay blind to the judge. Progress is saved after every item in
-<input>.juiz_<model>.jsonl; running the same command again resumes, reusing
-only items judged with the same configuration. The input file is only read.
+Saída: {"config", "avaliacoes": [{"id", "clara", "correta", "especifica", "natural",
+"justificativa", "segundos", "tokens_prompt", "tokens_saida"}]}; um item que falha recebe "erro".
+O terminal mostra só o progresso, nunca as marcações, para não influenciar os anotadores. O
+progresso é salvo em <entrada>.juiz_<modelo>.jsonl, e rodar de novo continua de onde parou.
 """
 
 from __future__ import annotations
@@ -48,8 +39,8 @@ SYSTEM_PROMPT = (
     "agropecuária, em português brasileiro. Siga os critérios literalmente e retorne somente o JSON solicitado."
 )
 
-# Based on the definitions and support examples shown to the human annotators, with the
-# clarifications decided on 17/11/2026 and the tense rule of 14/11/2026.
+# Based on the definitions and support examples shown to the human annotators, with
+# clarifications.
 INSTRUCTIONS = """Avalie a pergunta e a resposta abaixo, que foram geradas a partir da passagem.
 
 Para cada critério, responda "sim", "parcialmente" ou "nao". Use "parcialmente" quando o critério é atendido em parte.

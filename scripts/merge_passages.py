@@ -1,15 +1,9 @@
 #!/usr/bin/env python3
-"""Join all batches into one file: project code -> list of passage texts.
+"""Junta os lotes da seleção em um arquivo: código do projeto -> lista de passagens.
 
-Usage:
-    python merge_passages.py corpus_clean.json > passages.json
-
-Output (projects in corpus order, passages in field order):
-    {"<project code>": ["passage 1", "passage 2", ...], ...}
-
-Projects without passages appear as []. Passages made of non-adjacent
-sentences keep the " [...] " marker. Fields re-run after failing come from
-``<corpus>.retry_failed.json``. Existing files are only read, never changed.
+Etapa 4 do README. Projetos na ordem do corpus e passagens na ordem dos campos; projetos sem
+passagens ficam com []. Passagens de frases não vizinhas mantêm o marcador " [...] ". Os campos
+refeitos vêm de <corpus>.retry_failed.json.
 """
 
 from __future__ import annotations

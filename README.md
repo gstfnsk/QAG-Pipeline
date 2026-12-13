@@ -2,13 +2,13 @@
 
 Código do TCC (UFRGS) que constrói um dataset de perguntas e respostas a partir de um corpus de projetos de pesquisa, para avaliar sistemas de busca e RAG.
 
-**O corpus é confidencial e não está neste repositório.** Pelo mesmo motivo, os exemplos few-shot usados nos prompts foram substituídos por exemplos **fictícios** no mesmo formato (pasta `examples/`). Com os exemplos originais, os scripts seguem o mesmo procedimento do trabalho. As saídas podem não ser idênticas: temperatura 0 e semente fixa não garantem o mesmo resultado entre execuções, e versões diferentes do Ollama ou do modelo também podem mudá-lo.
+**O corpus e os resultados das etapas são de uso interno e não estão neste repositório.** A pasta `examples/` traz demonstrações (exemplos *few-shot* dos prompts) com a mesma estrutura das usadas na execução. Com as demonstrações originais, os scripts seguem o mesmo procedimento do trabalho. As saídas podem não ser idênticas: temperatura 0 e semente fixa não garantem o mesmo resultado entre execuções, e versões diferentes do Ollama ou do modelo também podem mudá-lo.
 
 Todos os modelos rodam **localmente** com o [Ollama](https://ollama.com). Os scripts recusam URLs que não sejam `localhost`, então nenhum texto do corpus sai da máquina.
 
 ## Etapas
 
-Os scripts ficam na pasta `scripts/`, e os exemplos fictícios, em `examples/`. Os comandos abaixo rodam a partir da raiz do repositório.
+Os scripts ficam na pasta `scripts/`, e as demonstrações, em `examples/`. Os comandos abaixo rodam a partir da raiz do repositório.
 
 | # | Script | Entrada → saída |
 |---|---|---|
@@ -20,7 +20,7 @@ Os scripts ficam na pasta `scripts/`, e os exemplos fictícios, em `examples/`. 
 | 6 | `generate_qa.py` | passagens filtradas → até 2 perguntas e respostas por projeto, com evidência e checagens automáticas |
 | 7 | `analyze_qa.py` | resume e compara saídas da etapa 6 |
 | 8 | `build_dataset.py` + `check_near_duplicates.py` | saídas da etapa 6 → dataset final `{código do projeto: [{pergunta, resposta, passagem}]}`, com a regra de inclusão das perguntas (ver o próprio script); a checagem compara todas as perguntas de cada projeto do dataset, porque as perguntas marcadas que entram nele não passaram pela checagem de quase iguais da geração |
-| 9 | `compare_annotations.py` + `acceptance_agreement.py` | concordância entre os dois anotadores: concordância exata, kappa de Cohen (ponderado e Sim × não-Sim), alfa de Krippendorff ordinal e AC1 de Gwet, com intervalos de 95% por bootstrap; concordância na decisão de aceitar a pergunta (estrito e flexível), também com o juiz da etapa 10 |
+| 9 | `compare_annotations.py` + `acceptance_agreement.py` | concordância entre os dois anotadores: concordância exata, kappa de Cohen (ponderado e Sim × não-Sim), alfa de Krippendorff ordinal e AC1 de Gwet, com intervalos de 95% por bootstrap; concordância na decisão de aceitar a pergunta (estrito e com ressalvas), também com o juiz da etapa 10 |
 | 10 | `judge_qa.py` + `compare_judge.py` | um LLM local (qwen3:14b) avalia as mesmas perguntas com os quatro critérios; a concordância dele com cada anotador é medida como na etapa 9 |
 | 11 | `acervo_retrieval.py` + `acervo_densa_partes.py` + `acervo_bm25_partes.py` + `cross_acervo_annotation.py` | cada pergunta busca, no corpus completo (anterior à seleção de passagens), o campo que contém a sua passagem e o seu projeto, com BM25 ou com busca densa (modelo de embeddings `embeddinggemma`); Hit@k e MRR@10. `acervo_retrieval.py` indexa o campo inteiro; os dois scripts de partes dividem os campos em partes de até N tokens (512 e 128; 128 é a configuração principal), as mesmas nas duas buscas. O cruzamento compara a recuperação das perguntas aceitas e não aceitas na anotação, com as duas buscas lado a lado |
 | 12 | `acervo_densa_diagnostico.py` | diagnóstico da busca densa da etapa 11, a partir dos vetores e das posições salvos: conferências, acerto por tamanho e por tipo do campo de origem, e o campo que fica em 1º lugar quando a busca erra |
@@ -58,7 +58,7 @@ python scripts/generate_qa.py passages_filtered_N10.json --exemplos examples/qa_
 python scripts/analyze_qa.py qa.json --amostra 20
 
 # 8. Dataset final e perguntas quase iguais
-#    O generate_qa.py deixa de fora os projetos dos exemplos few-shot. No trabalho, esses projetos
+#    O generate_qa.py deixa de fora os projetos das demonstrações. No trabalho, esses projetos
 #    foram gerados numa rodada à parte, que não está neste repositório. Com mais de uma saída da
 #    etapa 6, passe todas e --exemplos.
 python scripts/build_dataset.py qa.json > qa_dataset.json
@@ -113,26 +113,28 @@ Os scripts nunca alteram os arquivos de entrada. Os resultados vão para a saíd
 
 ## Configuração padrão
 
-- Seleção e geração: `gpt-oss:20b` (Ollama), temperatura 0, seed 42, raciocínio `low`. Contexto: 32.768 tokens na seleção e 16.384 na geração de perguntas.
+- Seleção e geração: `gpt-oss:20b` (Ollama), temperatura 0, seed 42, raciocínio `low`. Contexto: 32.768 tokens na seleção e 16.384 na geração de perguntas. Saída limitada a 8.192 tokens por chamada.
+- Seleção: campos com mais de 20.000 caracteres são divididos em pedaços de até 20.000 caracteres, de frases inteiras; cada pedaço repete, no início, pelo menos 2.000 caracteres do final do anterior.
+- Geração: meta de 2 perguntas por projeto e até 20 tentativas; uma pergunta é descartada quando o coeficiente de Jaccard com outra já aceita do mesmo projeto é de ao menos 0,6, e uma resposta, quando 80% ou mais das suas palavras de conteúdo estão na pergunta.
 - Filtro: spaCy `pt_core_news_md`.
-- Juiz: `qwen3:14b` (Ollama), com raciocínio, temperatura 0,6, top_p 0,95, top_k 20, min_p 0 (os valores recomendados pelo model card do Qwen3), seed 42.
+- Juiz: `qwen3:14b` (Ollama), com raciocínio, temperatura 0,6, top_p 0,95, top_k 20, min_p 0 (os valores recomendados pelo model card do Qwen3), seed 42, contexto de 16.384 tokens.
 - Busca (etapa 11): a unidade avaliada é o campo do corpus completo (todos os campos de texto, com títulos e palavras-chave, sem metadados). A busca usa o campo inteiro (`acervo_retrieval.py`) ou partes de até N tokens (`acervo_densa_partes.py` e `acervo_bm25_partes.py`; 128 na configuração principal), formadas por frases inteiras, com uma frase repetida na fronteira e contadas com o tokenizador do `embeddinggemma`; campo que cabe em N tokens fica inteiro. A nota do campo é a maior nota das suas partes, e a do projeto, a maior nota dos seus campos.
-- BM25: cada campo (ou cada parte) é um documento; k1 = 1,2 e b = 0,75; texto em minúsculas, sem acentos, sem pontuação e sem as stopwords do spaCy.
-- Busca densa: `embeddinggemma` (Ollama), vetores de 768 dimensões, similaridade do cosseno, busca exata. Campos maiores que o contexto do modelo (2.048 tokens) são divididos em pedaços de frases inteiras, sem corte; os tokens das frases são contados com o tokenizador do próprio modelo, e a nota do campo é a maior nota dos pedaços.
+- BM25: cada campo (ou cada parte) é um documento; k1 = 1,2 e b = 0,75; IDF `ln(1 + (N - df + 0,5) / (df + 0,5))`, que não fica negativo; texto em minúsculas, sem acentos, sem pontuação e sem as stopwords do spaCy, sem radicalização nem lematização. Empates são desfeitos pelo código do projeto e pela posição do campo.
+- Busca densa: `embeddinggemma` (Ollama), vetores de 768 dimensões, similaridade do cosseno, busca exata. Prefixos do model card: `title: none | text: ` nos campos; nas perguntas, `task: search result | query: ` (principal) e `task: question answering | query: `, rodados lado a lado. Campos maiores que o contexto do modelo (2.048 tokens) são divididos em pedaços de frases inteiras, sem corte; os tokens das frases são contados com o tokenizador do próprio modelo, e a nota do campo é a maior nota dos pedaços.
 
 A configuração de cada execução fica registrada no próprio arquivo de saída.
 
 ## Requisitos
 
-- Python 3.9 ou mais recente.
+- Python 3.9 ou mais recente (o trabalho usou o 3.11).
 - Ollama com os modelos instalados: `ollama pull gpt-oss:20b` (etapas 2 e 6), `ollama pull qwen3:14b` (etapa 10) e `ollama pull embeddinggemma` (etapa 11, busca densa).
-- Etapas 5, 6, 11, 12 e 13: `pip install -r requirements.txt`; etapas 5, 6 e 13 também precisam de `python -m spacy download pt_core_news_md`.
+- Etapas 5, 6, 11, 12 e 13: `pip install -r requirements.txt`; etapas 5, 6 e 13 também precisam de `python -m spacy download pt_core_news_md`. O trabalho usou o spaCy 3.8.16 e o `pt_core_news_md` 3.8.0.
 - Etapa 11, busca densa: o arquivo `tokenizer.model` do embeddinggemma, baixado de [google/embeddinggemma-300m](https://huggingface.co/google/embeddinggemma-300m) no Hugging Face (nos comandos acima, na pasta `embeddinggemma/`).
 
-## Formato dos exemplos
+## Formato das demonstrações
 
 - `examples/selection_examples_fictional.txt`: texto inserido no prompt de seleção, antes do formato de saída.
-- `examples/qa_examples_fictional.json`: `positivos` (passagem, tipo, pergunta, resposta, evidência literal, justificativa) e `negativos` (passagem, justificativa). Os projetos dos exemplos ficam de fora da geração.
+- `examples/qa_examples_fictional.json`: `positivos` (passagem, tipo, pergunta, resposta, evidência literal, justificativa) e `negativos` (passagem, justificativa). Os projetos das demonstrações ficam de fora da geração.
 
 ## Formato da anotação humana
 
@@ -144,8 +146,8 @@ As etapas 9 a 11 usam uma amostra do dataset anotada por pessoas. A anotação f
 Os quatro critérios:
 
 1. **Clara:** a pergunta é bem escrita e tem uma só leitura possível.
-2. **Correta:** a resposta responde à pergunta, e está de acordo com a passagem.
-3. **Específica:** alguém que não conhece o projeto entende a pergunta, e a resposta é definida.
+2. **Correta:** a resposta responde à pergunta e está de acordo com a passagem.
+3. **Específica:** quem não conhece o documento entende a pergunta, e a resposta é definida.
 4. **Natural:** um especialista do domínio faria essa pergunta a um sistema de busca.
 
-Esses arquivos contêm o texto das perguntas e das passagens, por isso o `.gitignore` bloqueia arquivos `.json` (fora os exemplos fictícios) e `.html`.
+Esses arquivos contêm o texto das perguntas e das passagens, por isso o `.gitignore` bloqueia arquivos `.json` (fora as demonstrações de `examples/`) e `.html`.

@@ -1,38 +1,13 @@
 #!/usr/bin/env python3
-"""Cross the retrieval ranks (acervo_retrieval.py) with the human annotation, BM25 and dense side by side.
+"""Cruza as posições da busca (etapa 11) com a anotação humana, BM25 e densa lado a lado.
 
-Inputs: the annotation sample and an annotator's answer file (formats in the
-README, "Formato da anotação humana"), and the per-question ranks written by
-acervo_retrieval.py --por-pergunta, in BM25 mode and in dense mode. The index
-unit is the field, and the project score is the score of its best field. For the annotated
-questions, groups them by the human labels (accepted × not accepted in the
-strict sense; and, per criterion, sim × not sim) and shows, for each group, how
-well the question retrieved:
-- the field that contains its source passage (any copy of the text counts);
-- that field in the strict sense (only fields from its own project count);
-- its project.
+Etapa 11 do README. Agrupa as perguntas anotadas pelas marcações (aceitas × não aceitas no sentido
+estrito; por critério, "sim" × "não-sim") e mostra, por grupo, a recuperação do campo de origem
+(qualquer cópia e estrito) e do projeto. Uma tabela pareada mostra quais perguntas cada busca
+encontrou entre as 10 primeiras.
 
-Both runs are needed: the BM25 run and the dense run (both query prompts of the
-dense run are shown: "busca", task: search result, the main one; and "qa", task:
-question answering).
-
-Checks before any metric (the script stops if one fails): unique ids and unique
-(project, position) in the sample; same question text in the sample and in the
-human file; every criterion labeled sim, parcialmente or nao; exactly one record
-per question in each ranks file; the hash of the question text matches the
-sample; every rank is a positive integer or null.
-
-A paired table shows, for the same questions, which method found the field (and
-the project) in the top 10: both, only the dense retrieval (busca), only BM25,
-or neither.
-
-Usage:
-    python cross_acervo_annotation.py anotacao/amostra_anotacao.json \
-        anotacao/respostas_anotacao_especialista.json \
-        acervo_bm25_per_question.jsonl acervo_dense_per_question.jsonl > acervo_x_annotation.txt
-
-Prints only numbers and ids. The results are descriptive and very uncertain
-because of the size of the groups. Input files are only read.
+Antes das medidas, o script confere ids, textos, marcações e arquivos de posições, e para se algo
+falhar. Os grupos são pequenos: os resultados são descritivos. Imprime só números e ids.
 """
 
 from __future__ import annotations

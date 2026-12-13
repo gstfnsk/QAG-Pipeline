@@ -1,27 +1,15 @@
 #!/usr/bin/env python3
-"""Select minimal, non-overlapping answer-worthy passages with local Ollama.
+"""Seleciona passagens mínimas e sem sobreposição com um LLM local (Ollama).
 
-Each complete ``chunks_est`` field is sent to the model. The field is
-chunked by this script when necessary. Sentences are numbered only so the model
-can return IDs; selected passages are reconstructed verbatim from the source.
+Etapa 2 do README. Cada campo de chunks_est vai inteiro ao modelo e só é dividido quando é longo
+demais. As frases são numeradas para que o modelo devolva os números, e as passagens são montadas
+a partir do texto original. Não precisa de pacotes externos.
 
-No third-party Python packages are required.
-
-Usage:
-    python select_passages.py corpus_clean.json --examples selection_examples.txt > out.json
-    # Only some projects / fields (e.g. to re-run fields that failed):
-    python select_passages.py corpus_clean.json --examples selection_examples.txt \
-        --projects a.json b.json --fields metodologia > out.json
-
-Input: output of clean_corpus.py. --examples: text inserted in the prompt
-before the output format (see examples/selection_examples_fictional.txt).
-
-The reduced result goes to stdout; progress messages go to stderr. Full
-details are saved after every field to a new file per run,
-``<input>.progress.<timestamp>.json`` (e.g.
-``documents.progress.20261006-140312.json``). Ollama/network failures are
-retried every 10 s until they succeed. Timeouts and runaway answers (over
-MAX_OUTPUT_TOKENS) are not retried: the field is marked as an error.
+Entrada: saída do clean_corpus.py. --examples: texto inserido no prompt antes do formato de saída.
+--projects e --fields refazem só alguns campos, como os que falharam.
+O resultado vai para a saída padrão, e os detalhes são salvos após cada campo em
+<entrada>.progress.<data>.json. Falhas de rede são repetidas a cada 10 s; tempo esgotado e saída
+acima de MAX_OUTPUT_TOKENS não são repetidos, e o campo é marcado como erro.
 """
 
 from __future__ import annotations

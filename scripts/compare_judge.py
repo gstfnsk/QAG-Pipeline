@@ -1,19 +1,10 @@
 #!/usr/bin/env python3
-"""Agreement between the LLM judge and one human annotation file.
+"""Concordância entre o LLM avaliador e um arquivo de anotação humana.
 
-The human file is an annotator's answer file (format in the README, "Formato da
-anotação humana"): all its questions are used (the author's 100, or the expert's 50).
-
-Usage:
-    python compare_judge.py anotacao/respostas_anotacao_especialista.json judge_qwen3-14b.json > judge_x_expert.txt
-    python compare_judge.py anotacao/respostas_anotacao_autora.json judge_qwen3-14b.json > judge_x_author.txt
-
-Prints only numbers and question ids, never question text. Per criterion:
-exact agreement, Cohen's kappa with linear weights, Krippendorff's alpha
-(ordinal), Cohen's kappa and Gwet's AC1 on sim × not sim, with 95% bootstrap
-intervals; the confusion table; and the judge's precision and recall in finding
-problems (not sim), taking the human file as the truth. Also the acceptance rates
-of the human and of the judge on the same questions. Input files are only read.
+Etapa 10 do README. Usa todas as perguntas do arquivo humano. Por critério: as medidas de
+compare_annotations.py, a tabela de confusão e a precisão e a revocação do juiz em encontrar
+problemas ("não-sim"), com o arquivo humano como referência. Também as taxas de aceitação dos
+dois nas mesmas perguntas. Imprime só números e ids.
 """
 
 from __future__ import annotations

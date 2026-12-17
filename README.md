@@ -35,9 +35,9 @@ Os scripts ficam na pasta `scripts/`, e as demonstrações, em `examples/`. Os c
 python scripts/clean_corpus.py corpus.json > corpus_clean.json
 
 # 2. Seleção de passagens (gera corpus_clean.batch001.json, batch002, ...)
-python scripts/run_batches.py corpus_clean.json --examples examples/selection_examples_fictional.txt
+python scripts/run_batches.py corpus_clean.json --examples examples/selection_examples.txt
 #    Campos que falharam podem ser refeitos com chunks menores:
-python scripts/select_passages.py corpus_clean.json --examples examples/selection_examples_fictional.txt \
+python scripts/select_passages.py corpus_clean.json --examples examples/selection_examples.txt \
     --projects <projeto>.json --fields <campo> --chunk-chars 10000 > corpus_clean.retry_failed.json
 
 # 3. Verificação e estatísticas
@@ -52,7 +52,7 @@ python scripts/filter_passages.py passages.json --max-palavras 10 \
     --removidas passages_removed_N10.json > passages_filtered_N10.json
 
 # 6. Perguntas e respostas
-python scripts/generate_qa.py passages_filtered_N10.json --exemplos examples/qa_examples_fictional.json > qa.json
+python scripts/generate_qa.py passages_filtered_N10.json --exemplos examples/qa_examples.json > qa.json
 
 # 7. Resumo
 python scripts/analyze_qa.py qa.json --amostra 20
@@ -133,8 +133,8 @@ A configuração de cada execução fica registrada no próprio arquivo de saíd
 
 ## Formato das demonstrações
 
-- `examples/selection_examples_fictional.txt`: texto inserido no prompt de seleção, antes do formato de saída.
-- `examples/qa_examples_fictional.json`: `positivos` (passagem, tipo, pergunta, resposta, evidência literal, justificativa) e `negativos` (passagem, justificativa). Os projetos das demonstrações ficam de fora da geração.
+- `examples/selection_examples.txt`: texto inserido no prompt de seleção, antes do formato de saída.
+- `examples/qa_examples.json`: `positivos` (passagem, tipo, pergunta, resposta, evidência literal, justificativa) e `negativos` (passagem, justificativa). Os projetos das demonstrações ficam de fora da geração.
 
 ## Formato da anotação humana
 

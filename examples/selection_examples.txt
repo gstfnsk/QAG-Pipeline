@@ -2,9 +2,9 @@ EXEMPLOS POSITIVOS
 
 Exemplo 1
 Frases:
-[1] A cultura fictícia do grão-azul ocupa cerca de 2 milhões de hectares e emprega mais de 300 mil trabalhadores rurais.
+[1] A cultura do grão-azul ocupa cerca de 2 milhões de hectares e emprega mais de 300 mil trabalhadores rurais.
 
-Essa frase é adequada porque permite perguntas como: "Qual é a área ocupada pela cultura do grão-azul?" e "Quantos trabalhadores ela emprega?"
+Essa frase é adequada porque permite perguntas como: "Qual é a área ocupada pela cultura do grão-azul?" e "Quantos trabalhadores a cultura do grão-azul emprega?"
 
 Saída:
 {"passages": [{"sentence_ids": [1]}]}
@@ -21,7 +21,7 @@ Saída:
 Exemplo 3
 Frases:
 [1] O Vale Imaginário é a principal região produtora de grão-azul do país.
-[2] Nos últimos anos, o cultivo tem avançado para as serras do norte, substituindo pastagens degradadas.
+[2] Nos últimos anos, o cultivo de grão-azul tem avançado para as serras do norte, substituindo pastagens degradadas.
 
 As duas frases são individualmente completas e devem formar passagens separadas e não sobrepostas.
 
@@ -30,10 +30,10 @@ Saída:
 
 Exemplo 4
 Frases:
-[1] As parcelas tratadas apresentaram aumento de 15% na produtividade.
-[2] Esse resultado foi obtido após a aplicação de cobertura morta de palha de grão-azul.
+[1] No ensaio de 2024, a cobertura morta de palha aumentou em 15% a produtividade do grão-azul.
+[2] Esse aumento foi atribuído à maior retenção de umidade no solo.
 
-A segunda frase depende de "Esse resultado". Para preservar a referência, o menor trecho autocontido contém as duas frases.
+A frase 2 só faz sentido com a frase 1: "Esse aumento" se refere ao aumento de produtividade descrito nela. Por isso, a menor passagem autocontida reúne as duas frases.
 
 Saída:
 {"passages": [{"sentence_ids": [1, 2]}]}

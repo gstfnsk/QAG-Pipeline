@@ -2,12 +2,12 @@
   "positivos": [
     {
       "projeto": "0000000000001",
-      "passagem": "O grão-azul perde até 30% da colheita por causa do fungo fictício Fusarium imaginarium, que se espalha em períodos de alta umidade.",
+      "passagem": "O grão-azul perde até 30% da colheita por causa do fungo Fusarium imaginarium, que se espalha em períodos de alta umidade.",
       "tipo": "por_que",
-      "pergunta": "Por que o fungo Fusarium imaginarium causa mais perdas no grão-azul em certas épocas do ano?",
-      "resposta": "Porque se espalha em períodos de alta umidade.",
-      "evidencia": "que se espalha em períodos de alta umidade",
-      "justificativa": "A passagem explica a causa de um fenômeno; a cultura e o nome do fungo tornam a pergunta específica e compreensível sozinha."
+      "pergunta": "Por que a colheita do grão-azul pode ter perdas de até 30%?",
+      "resposta": "Por causa do fungo Fusarium imaginarium, que se espalha em períodos de alta umidade.",
+      "evidencia": "por causa do fungo Fusarium imaginarium, que se espalha em períodos de alta umidade",
+      "justificativa": "A passagem explica a causa das perdas; a cultura e o percentual tornam a pergunta específica e compreensível sozinha."
     },
     {
       "projeto": "0000000000002",
@@ -20,11 +20,11 @@
     },
     {
       "projeto": "0000000000003",
-      "passagem": "Os ensaios de campo com a cultivar fictícia Azulão serão instalados nos municípios imaginários de Pedra Clara e Rio Manso.",
+      "passagem": "Os ensaios de campo com a cultivar Azulão, de grão-azul, serão instalados nos municípios de Pedra Clara e Rio Manso.",
       "tipo": "factual",
-      "pergunta": "Em que municípios serão instalados os ensaios de campo da cultivar Azulão?",
+      "pergunta": "Em que municípios serão instalados os ensaios de campo da cultivar Azulão de grão-azul?",
       "resposta": "Pedra Clara e Rio Manso.",
-      "evidencia": "nos municípios imaginários de Pedra Clara e Rio Manso",
+      "evidencia": "nos municípios de Pedra Clara e Rio Manso",
       "justificativa": "Localização concreta; o nome da cultivar torna a pergunta específica e ela não revela a resposta."
     }
   ],

@@ -724,7 +724,7 @@ def parse_args() -> argparse.Namespace:
         type=Path,
         required=True,
         help="Text file with the few-shot examples inserted into the prompt "
-        "(see examples/selection_examples_fictional.txt for the format).",
+        "(see examples/selection_examples.txt for the format).",
     )
     parser.add_argument("--model", default="gpt-oss:20b")
     parser.add_argument(
